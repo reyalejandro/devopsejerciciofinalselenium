@@ -5,7 +5,14 @@ Sale con error si algún resultado difiere de EXPECTED (ver README).
 """
 import json, os, pathlib, subprocess, sys, time
 
-EXPECTED = {}  # se completa tras la primera corrida real
+# Resultado esperado de cada prueba de 2022 y por qué. El CI falla si algo cambia.
+EXPECTED = {
+    "test01_ValidarTitulo": ("passed", ""),
+    "test02_ValidarFecha": ("failed", "Asserts the page date contains '2022'; the JSP prints the server's current date."),
+    "test03_ValidarGIF": ("failed", "The JSP renders <div id='conrgrats'> (typo) and the Page Object looks for 'congrats'."),
+    "test04_ValidarTextoDeploy": ("failed", "The JSP has no pageEncoding: Tomcat reads the UTF-8 'ó' as ISO-8859-1, so the browser gets 'Ã³'."),
+    "test05_ValidarClick": ("passed", ""),
+}
 
 cp = sys.argv[1]
 tests = sorted(p.stem for p in pathlib.Path("src/main/webapp/selenium/test").glob("*.java"))
@@ -23,7 +30,8 @@ for t in tests:
             msg = lines[i + 1][:300]
             break
     results.append({"test": t, "status": "passed" if p.returncode == 0 else "failed",
-                    "seconds": round(time.time() - start, 1), "message": msg})
+                    "seconds": round(time.time() - start, 1), "message": msg,
+                    "expected": EXPECTED.get(t, ("?", ""))[0], "why": EXPECTED.get(t, ("?", ""))[1]})
 
 report = {
     "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -34,6 +42,6 @@ report = {
 }
 pathlib.Path("report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
-wrong = [r["test"] for r in results if EXPECTED and EXPECTED.get(r["test"]) != r["status"]]
+wrong = [r["test"] for r in results if r["expected"] != r["status"]]
 if wrong:
     sys.exit(f"Resultado distinto del esperado en: {', '.join(wrong)}")

@@ -33,6 +33,10 @@ jobs:
           done
           grep -q "Hola TSOFT" page.html
           grep -q "Clickeame" page.html
+          # Evidence for the README: response charset and how the accented word and the date arrive.
+          curl -sSI http://tomcat.example.com:8081/rps/ | grep -i '^content-type'
+          grep -o 'deploye.\{0,3\}' page.html | od -c | head -n 2
+          grep -o 'dia: .*' page.html
           echo "SMOKE=GET /rps/ -> 200, contains 'Hola TSOFT!!' and the button" >> "$GITHUB_ENV"
 
       - name: Compile the Selenium tests (Maven does not compile src/main/webapp/selenium)
