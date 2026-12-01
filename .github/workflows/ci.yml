@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deploy-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Package WAR (mvn package) into a Tomcat 8.5 image
+        run: docker build -t rps .
+
+      - name: Deploy to Tomcat on :8081 (same host and port the 2022 tests use)
+        run: |
+          docker run -d --name tomcat -p 8081:8080 rps
+          echo "127.0.0.1 tomcat.example.com" | sudo tee -a /etc/hosts
+
+      - name: Smoke test with curl
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://tomcat.example.com:8081/rps/ -o page.html && break
+            sleep 2
+          done
+          grep -q "Hola TSOFT" page.html
+          grep -q "Clickeame" page.html
+          echo "SMOKE=GET /rps/ -> 200, contains 'Hola TSOFT!!' and the button" >> "$GITHUB_ENV"
+
+      - name: Compile the Selenium tests (Maven does not compile src/main/webapp/selenium)
+        run: |
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
+          javac -encoding UTF-8 -nowarn -cp "$(cat cp.txt)" -d selenium-classes $(find src/main/webapp/selenium -name '*.java')
+
+      - name: Run the Selenium tests (headless Chrome)
+        run: |
+          # WebDriverManager 4.4.3 cannot resolve current ChromeDriver versions:
+          # seed its cache with the runner's ChromeDriver and pin that version.
+          VER=$("$CHROMEWEBDRIVER/chromedriver" --version | awk '{print $2}')
+          mkdir -p ~/.cache/selenium/chromedriver/linux64/$VER
+          cp "$CHROMEWEBDRIVER/chromedriver" ~/.cache/selenium/chromedriver/linux64/$VER/
+          export JAVA_TOOL_OPTIONS="-Dwdm.chromeDriverVersion=$VER"
+          python3 ci/run_selenium.py "selenium-classes:$(cat cp.txt)"
+
+      - name: Tomcat logs
+        if: always()
+        run: docker logs tomcat 2>&1 | tail -n 40
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ci-report
+          path: report.json
+          if-no-files-found: ignore
