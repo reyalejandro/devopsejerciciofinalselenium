@@ -37,6 +37,7 @@ jobs:
           curl -sSI http://tomcat.example.com:8081/rps/ | grep -i '^content-type'
           grep -o 'deploye.\{0,3\}' page.html | od -c | head -n 2
           grep -o 'dia: .*' page.html
+          echo "GET /rps/selenium/base/TestBase.java -> $(curl -s -o /dev/null -w '%{http_code}' http://tomcat.example.com:8081/rps/selenium/base/TestBase.java)"
           echo "SMOKE=GET /rps/ -> 200, contains 'Hola TSOFT!!' and the button" >> "$GITHUB_ENV"
 
       - name: Compile the Selenium tests (Maven does not compile src/main/webapp/selenium)

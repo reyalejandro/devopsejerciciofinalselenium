@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jenkins Tomcat Selenium</title>
+<meta name="description" content="A 2022 Jenkins pipeline (SonarQube, Maven, Tomcat, Selenium) and its 2026 reproduction on GitHub Actions, with the latest real test report.">
+<style>
+:root{--bg:#f7f7f5;--fg:#1d1d1b;--muted:#5f5f5a;--card:#fff;--line:#deded8;--accent:#0b6bcb;--ok:#1a7f37;--bad:#c62828;--warn:#9a6700}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ececea;--muted:#a3a39d;--card:#1e1e1c;--line:#34342f;--accent:#5aa7f0;--ok:#4ac26b;--bad:#ff7b72;--warn:#d4a72c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header,main,footer{max-width:960px;margin:0 auto;padding:0 16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:20px}
+nav a{margin-left:14px}
+a{color:var(--accent)}
+h1{font-size:clamp(1.6rem,4vw,2.3rem);line-height:1.2;margin:28px 0 8px}
+h2{margin-top:48px;border-top:1px solid var(--line);padding-top:24px}
+.muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
+.table{width:100%;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--line);padding:1px 4px;border-radius:4px;word-break:break-word}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+pre code{background:none;padding:0}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.8rem;font-weight:600;border:1px solid currentColor}
+.passed{color:var(--ok)}.failed{color:var(--bad)}.match{color:var(--ok)}.mismatch{color:var(--bad)}
+svg{width:100%;height:auto;display:block}
+.stage rect{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.stage text{fill:var(--fg);font:600 13px system-ui,sans-serif;text-anchor:middle}
+.stage .sub{fill:var(--muted);font-weight:400;font-size:11px}
+.stage{animation:lit 7s infinite}
+.stage:nth-of-type(1){animation-delay:0s}.stage:nth-of-type(2){animation-delay:1s}.stage:nth-of-type(3){animation-delay:2s}.stage:nth-of-type(4){animation-delay:3s}.stage:nth-of-type(5){animation-delay:4s}.stage:nth-of-type(6){animation-delay:5s}.stage:nth-of-type(7){animation-delay:6s}
+@keyframes lit{0%,14%,100%{opacity:.7}7%{opacity:1;filter:drop-shadow(0 0 6px var(--accent))}}
+.flow{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 6;animation:dash 1.2s linear infinite;fill:none}
+@keyframes dash{to{stroke-dashoffset:-12}}
+@media (prefers-reduced-motion:reduce){.stage,.flow{animation:none}.stage{opacity:1}}
+</style>
+</head>
+<body>
+<header>
+  <strong>jenkins-sonarqube-tomcat-selenium</strong>
+  <nav><a href="#home">Home</a><a href="#about">About</a><a href="https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium">Repo</a></nav>
+</header>
+<main>
+<section id="home">
+  <h1>A 2022 Jenkins pipeline, running again in 2026</h1>
+  <p class="muted">Final project of a DevOps course at Tsoft (Feb–Apr 2022): Jenkins checks out the code, runs Maven, packages a WAR, deploys it to Tomcat 8 and has Selenium UI tests for the deployed page. Today GitHub Actions rebuilds that WAR, deploys it to a Tomcat 8.5 container, checks it with curl and runs the original Selenium tests in headless Chrome.</p>
+  <p><a href="https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml"><img src="https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml/badge.svg" alt="CI status"></a></p>
+
+  <div class="card" id="report">
+    <h3 style="margin-top:0">Latest real CI report</h3>
+    <p class="muted" id="report-meta">Loading report.json…</p>
+    <div class="table"><table id="report-table" hidden>
+      <thead><tr><th>Selenium test (2022 code)</th><th>Result</th><th>Expected</th><th>Why</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+
+  <h3>How the original Jenkins pipeline works</h3>
+  <svg viewBox="0 0 980 150" role="img" aria-label="Pipeline stages: checkout, SonarQube, compile, unit test, package WAR, deploy to Tomcat, Selenium tests">
+    <path class="flow" d="M20 75H960"/>
+    <g class="stage"><rect x="10" y="40" width="120" height="70" rx="8"/><text x="70" y="70">Checkout</text><text class="sub" x="70" y="90">credentialsId</text></g>
+    <g class="stage"><rect x="148" y="40" width="120" height="70" rx="8"/><text x="208" y="70">SonarQube</text><text class="sub" x="208" y="90">withSonarQubeEnv</text></g>
+    <g class="stage"><rect x="286" y="40" width="120" height="70" rx="8"/><text x="346" y="70">Compile</text><text class="sub" x="346" y="90">mvn compile</text></g>
+    <g class="stage"><rect x="424" y="40" width="120" height="70" rx="8"/><text x="484" y="70">Unit test</text><text class="sub" x="484" y="90">mvn test</text></g>
+    <g class="stage"><rect x="562" y="40" width="120" height="70" rx="8"/><text x="622" y="70">Package</text><text class="sub" x="622" y="90">WAR</text></g>
+    <g class="stage"><rect x="700" y="40" width="120" height="70" rx="8"/><text x="760" y="70">Deploy</text><text class="sub" x="760" y="90">Tomcat 8 · /rps</text></g>
+    <g class="stage"><rect x="838" y="40" width="132" height="70" rx="8"/><text x="904" y="70">UI tests</text><text class="sub" x="904" y="90">Selenium (empty stage)</text></g>
+  </svg>
+  <p class="muted">The last Jenkins stage was left with <code>echo ''</code>: the Selenium tests lived in <code>src/main/webapp/selenium</code> and Maven never compiled them. The GitHub Actions reproduction compiles and runs them.</p>
+</section>
+
+<section id="about">
+  <h2>About</h2>
+  <h3>What it is</h3>
+  <p>A course project that shows a full CI/CD flow for a Java web app: pipeline as code in Jenkins, a quality stage with SonarQube, a Maven build, deployment of a WAR to Apache Tomcat and browser tests with Selenium written with the Page Object pattern. The 2022 code is kept as it was delivered; the 2026 additions are a Dockerfile, a GitHub Actions workflow, a small Python runner and this page.</p>
+
+  <h3>Architecture</h3>
+  <ol>
+    <li><strong>2022, Jenkins:</strong> <code>jenkinsfile</code> checks out GitHub with a stored credential, opens the SonarQube environment, runs <code>mvn clean compile</code>, <code>mvn clean test</code> and <code>mvn clean package</code>, and deploys <code>**/*.war</code> to Tomcat 8 under <code>/rps</code> with the Deploy to container plugin.</li>
+    <li><strong>2026, GitHub Actions:</strong> <code>docker build</code> runs <code>mvn package</code> in a Maven + JDK 8 image and copies the WAR into a <code>tomcat:8.5-jdk8-temurin</code> image as <code>rps.war</code>. The container listens on port 8081 and <code>tomcat.example.com</code> points to 127.0.0.1, the same URL the tests use.</li>
+    <li><strong>Smoke test:</strong> curl gets <code>/rps/</code> and checks the title and the button.</li>
+    <li><strong>Selenium:</strong> the tests are compiled with <code>javac</code> against the Maven classpath and each class runs with JUnit in headless Chrome. The CI compares every result with the expected one and publishes <code>report.json</code>, which this page shows.</li>
+  </ol>
+
+  <h3>Tools</h3>
+  <div class="table"><table>
+    <thead><tr><th>Tool</th><th>What it is</th><th>What it does here</th><th>What it is for</th></tr></thead>
+    <tbody>
+      <tr><td>Jenkins</td><td>Automation server</td><td>Runs the declarative <code>jenkinsfile</code> with seven stages and the Maven tool named <code>maven</code></td><td>Building, testing and deploying on every change</td></tr>
+      <tr><td>Jenkins credentials</td><td>Jenkins secret store</td><td><code>githubaccess</code>, <code>token_sonar</code> and <code>tomcat-user</code> are referenced by ID</td><td>Keeping passwords and tokens out of the code</td></tr>
+      <tr><td>SonarQube</td><td>Static code analysis server</td><td>The stage opens <code>withSonarQubeEnv</code>, but it runs <code>mvn clean test</code> without <code>sonar:sonar</code>, so no analysis is sent</td><td>Finding bugs, smells and vulnerabilities before deploying</td></tr>
+      <tr><td>Maven</td><td>Java build tool</td><td>Compiles, tests and packages the WAR (<code>pom.xml</code>, Java 1.8) and gives the test classpath</td><td>Repeatable builds with declared dependencies</td></tr>
+      <tr><td>JSP / Java 8</td><td>Server-side Java pages</td><td><code>index.jsp</code> prints a title, a message, the server date and a button</td><td>The app under test</td></tr>
+      <tr><td>Apache Tomcat</td><td>Java servlet container</td><td>Tomcat 8 in 2022 (Deploy to container plugin); Tomcat 8.5 container in CI</td><td>Running Java web apps packaged as WAR</td></tr>
+      <tr><td>Selenium WebDriver 3.141.59</td><td>Browser automation library</td><td>Opens the deployed page and checks title, date, GIF, text and a click</td><td>End-to-end UI tests</td></tr>
+      <tr><td>JUnit 4.13.2</td><td>Java test framework</td><td>Runs each test class (<code>JUnitCore</code>) with <code>@Before</code>/<code>@After</code> setup</td><td>Structuring and reporting tests</td></tr>
+      <tr><td>WebDriverManager 4.4.3</td><td>Driver manager for Selenium</td><td>Exports the ChromeDriver path; in CI its cache is seeded with the runner's driver</td><td>Not having to install browser drivers by hand</td></tr>
+      <tr><td>Chrome headless / ChromeDriver</td><td>Browser without a window and its driver</td><td>Runs the tests on a server with no display</td><td>UI tests in CI</td></tr>
+      <tr><td>SLF4J</td><td>Logging facade</td><td>Logs WebDriverManager messages</td><td>Readable logs</td></tr>
+      <tr><td>Git and GitHub</td><td>Version control and hosting</td><td>History since 2022 and source for the Jenkins checkout</td><td>Traceability of every change</td></tr>
+      <tr><td>Docker</td><td>Containers</td><td>Multi-stage <code>Dockerfile</code>: Maven build, then Tomcat image with the WAR</td><td>Running the app with one command anywhere</td></tr>
+      <tr><td>GitHub Actions</td><td>CI service in GitHub</td><td><code>ci.yml</code> builds, deploys, smoke-tests and runs Selenium; <code>pages.yml</code> publishes this page</td><td>Verifying the project on every push</td></tr>
+      <tr><td>curl</td><td>HTTP client</td><td>Checks that <code>/rps/</code> answers and contains the expected text</td><td>Fast smoke test after deploy</td></tr>
+      <tr><td>Python</td><td>Scripting language</td><td><code>ci/run_selenium.py</code> runs each test and writes <code>report.json</code></td><td>Turning test output into data</td></tr>
+      <tr><td>GitHub Pages</td><td>Static hosting</td><td>Hosts this page with the latest report</td><td>Free public documentation</td></tr>
+      <tr><td>Mermaid</td><td>Diagrams as text</td><td>Flow diagram in the README</td><td>Diagrams that live with the code</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Methodologies and practices</h3>
+  <div class="table"><table>
+    <thead><tr><th>Practice</th><th>How it is applied</th></tr></thead>
+    <tbody>
+      <tr><td>CI/CD and pipeline as code</td><td>The whole flow is versioned in <code>jenkinsfile</code> (2022) and in <code>.github/workflows</code> (2026)</td></tr>
+      <tr><td>Page Object Model</td><td><code>WTSPage</code> holds the locators and actions; tests only call its methods</td></tr>
+      <tr><td>Explicit waits</td><td><code>SeleniumBase</code> waits with <code>WebDriverWait</code> for presence or clickability instead of fixed sleeps</td></tr>
+      <tr><td>Shift-left quality</td><td>SonarQube was placed before compile and deploy (it did not send the analysis; see below)</td></tr>
+      <tr><td>Smoke and post-deployment testing</td><td>curl and Selenium check the deployed app, not only the code</td></tr>
+      <tr><td>Secrets management</td><td>Jenkins credentials by ID; the CI uses no secrets at all</td></tr>
+      <tr><td>Characterization tests</td><td>The CI pins the current result of each 2022 test, so any change in behavior breaks the build</td></tr>
+      <tr><td>Containerization and immutable artifacts</td><td>The WAR is built once inside the image and the same image is deployed</td></tr>
+      <tr><td>Supply-chain hardening and least privilege</td><td>Actions pinned by commit SHA; <code>contents: read</code>, and <code>pages: write</code> only in the deploy job</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>What the reproduction found</h3>
+  <ul>
+    <li><code>WTSPage.java</code> does not compile: the expected GIF is a ~97 KB string literal and javac stops at "constant string too long" (65,535 bytes). The CI compiles a copy where only that literal is replaced.</li>
+    <li><code>test02</code> expects the date to contain "2022", but the page prints the current server date.</li>
+    <li><code>test03</code> looks for <code>#congrats</code>, and the JSP renders <code>id="conrgrats"</code>.</li>
+    <li><code>test04</code> looks for "ó", but the JSP has no <code>pageEncoding</code>: Tomcat answers <code>charset=ISO-8859-1</code> and the UTF-8 bytes arrive as "Ã³".</li>
+    <li>Because the tests are under <code>src/main/webapp</code>, their <code>.java</code> files are packaged inside the WAR.</li>
+  </ul>
+
+  <h3>Run it</h3>
+  <pre><code>git clone https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium
+cd jenkins-sonarqube-tomcat-selenium
+docker build -t rps . &amp;&amp; docker run --rm -p 8081:8080 rps
+# open http://localhost:8081/rps/</code></pre>
+  <p>The Selenium suite runs in GitHub Actions; the README explains how to run it locally.</p>
+  <p><a href="https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium">Source code and README on GitHub</a></p>
+</section>
+</main>
+<footer><p class="muted">Alejandro Rey · Tsoft DevOps course, 2022 · CI reproduction, December 2026</p></footer>
+<script>
+fetch('report.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (rep) {
+  var meta = document.getElementById('report-meta');
+  var passed = rep.tests.filter(function (t) { return t.status === 'passed'; }).length;
+  var asExpected = rep.tests.every(function (t) { return t.status === t.expected; });
+  meta.textContent = '';
+  meta.append('Generated ' + rep.generated + ' from commit ' + rep.commit + '. Smoke test: ' + rep.smoke + '. Selenium: ' + passed + ' of ' + rep.tests.length + ' passed, ' + (asExpected ? 'all as expected' : 'some results changed') + '. ');
+  var a = document.createElement('a'); a.href = rep.run_url; a.textContent = 'Open the CI run'; meta.append(a);
+  var tbody = document.querySelector('#report-table tbody');
+  rep.tests.forEach(function (t) {
+    var tr = document.createElement('tr');
+    [t.test, t.status, t.expected, t.why || '—'].forEach(function (v, i) {
+      var td = document.createElement('td');
+      if (i === 1) { var s = document.createElement('span'); s.className = 'pill ' + v; s.textContent = v; td.append(s); } else td.textContent = v;
+      tr.append(td);
+    });
+    tbody.append(tr);
+  });
+  document.getElementById('report-table').hidden = false;
+}).catch(function () {
+  document.getElementById('report-meta').textContent = 'The report is published by the Pages workflow after the CI run. Open the CI badge above for the latest run.';
+});
+</script>
+</body>
+</html>
