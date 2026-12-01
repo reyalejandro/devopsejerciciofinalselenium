@@ -2,10 +2,9 @@ name: Pages
 
 on:
   push:
+    # Every push to main, not only site/**: a change in the code, the Dockerfile or
+    # ci.yml changes the report, so the page is rebuilt with it.
     branches: [main]
-    paths:
-      - "site/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +16,7 @@ concurrency:
 
 jobs:
   ci:
-    # Runs the full CI so the page always shows a fresh, real report.json.
+    # Runs the full CI for the same commit, so report.json on the page matches main.
     uses: ./.github/workflows/ci.yml
 
   deploy:

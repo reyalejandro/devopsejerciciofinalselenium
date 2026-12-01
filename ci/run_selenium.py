@@ -9,7 +9,9 @@ import json, os, pathlib, subprocess, sys, time
 EXPECTED = {
     "test01_ValidarTitulo": ("passed", ""),
     "test02_ValidarFecha": ("failed", "Asserts the page date contains '2022'; the JSP prints the server's current date."),
-    "test03_ValidarGIF": ("failed", "The JSP renders <div id='conrgrats'> (typo) and the Page Object looks for 'congrats'."),
+    "test03_ValidarGIF": ("failed", "Three bugs: the JSP renders id='conrgrats' (typo) and the Page Object waits for 'congrats'; "
+                          "with the id fixed, getCssValue(\"url\") reads a CSS property that does not exist (the GIF is in "
+                          "background); and in CI the 97 KB expected literal is replaced so javac can compile it."),
     "test04_ValidarTextoDeploy": ("failed", "The JSP has no pageEncoding: Tomcat reads the UTF-8 'ó' as ISO-8859-1, so the browser gets 'Ã³'."),
     "test05_ValidarClick": ("passed", ""),
 }
@@ -38,6 +40,7 @@ report = {
     "commit": os.environ.get("GITHUB_SHA", "")[:7],
     "run_url": f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
     "smoke": os.environ.get("SMOKE", ""),
+    "gif_probe": os.environ.get("GIF_PROBE", ""),
     "tests": results,
 }
 pathlib.Path("report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
