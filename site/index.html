@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6bcb'/%3E%3Cpath d='M4 8.5l2.5 2.5L12 5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <title>Jenkins Tomcat Selenium</title>
 <meta name="description" content="A 2022 Jenkins pipeline (SonarQube, Maven, Tomcat, Selenium) and its later reproduction on GitHub Actions, with the latest real test report.">
 <style>
@@ -20,7 +21,7 @@ h2{font-size:1.5rem;margin-top:48px;border-top:1px solid var(--line);padding-top
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
 .table,.diagram{width:100%;overflow-x:auto}
 .diagram svg{min-width:900px}
-caption{text-align:left;color:var(--muted);font-size:.9rem;padding-bottom:6px}
+.cap{color:var(--muted);font-size:.9rem;margin:16px 0 6px}
 table{border-collapse:collapse;width:100%;font-size:.93rem}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600}
@@ -35,10 +36,10 @@ svg{width:100%;height:auto;display:block}
 .stage .sub{fill:var(--muted);font-weight:400;font-size:11px}
 .stage{animation:lit 7s infinite}
 .stage:nth-of-type(1){animation-delay:0s}.stage:nth-of-type(2){animation-delay:1s}.stage:nth-of-type(3){animation-delay:2s}.stage:nth-of-type(4){animation-delay:3s}.stage:nth-of-type(5){animation-delay:4s}.stage:nth-of-type(6){animation-delay:5s}.stage:nth-of-type(7){animation-delay:6s}
-@keyframes lit{0%,14%,100%{opacity:.7}7%{opacity:1;filter:drop-shadow(0 0 6px var(--accent))}}
+@keyframes lit{7%{filter:drop-shadow(0 0 6px var(--accent))}}
 .flow{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 6;animation:dash 1.2s linear infinite;fill:none}
 @keyframes dash{to{stroke-dashoffset:-12}}
-@media (prefers-reduced-motion:reduce){.stage,.flow{animation:none}.stage{opacity:1}}
+@media (prefers-reduced-motion:reduce){.stage,.flow{animation:none}}
 </style>
 </head>
 <body>
@@ -55,8 +56,8 @@ svg{width:100%;height:auto;display:block}
   <div class="card" id="report">
     <h2 style="margin-top:0;border:0;padding-top:0">Latest real CI report</h2>
     <p class="muted" id="report-meta">Loading report.json…</p>
-    <div class="table" tabindex="0" role="region" aria-label="CI report table"><table id="report-table" hidden>
-      <caption>Each 2022 Selenium test in the latest CI run on main: its result, the expected result and the failure the CI saw. The CI fails if the result or the failure reason changes.</caption>
+    <p class="cap" id="report-cap" hidden>Each 2022 Selenium test in the latest CI run on main: its result, the expected result and the failure the CI saw. The CI fails if the result or the failure reason changes.</p>
+    <div class="table" tabindex="0" role="region" aria-labelledby="report-cap"><table id="report-table" aria-labelledby="report-cap" hidden>
       <thead><tr><th>Selenium test (2022 code)</th><th>Result</th><th>Expected</th><th>Failure in this run</th><th>Why</th></tr></thead>
       <tbody></tbody>
     </table></div>
@@ -91,8 +92,8 @@ svg{width:100%;height:auto;display:block}
   </ol>
 
   <h3>Tools</h3>
-  <div class="table" tabindex="0" role="region" aria-label="Tools table"><table>
-    <caption>Every tool in the repository, original and added later.</caption>
+  <p class="cap" id="tools-cap">Every tool in the repository, original and added later.</p>
+  <div class="table" tabindex="0" role="region" aria-labelledby="tools-cap"><table aria-labelledby="tools-cap">
     <thead><tr><th>Tool</th><th>What it is</th><th>What it does here</th><th>What it is for</th></tr></thead>
     <tbody>
       <tr><td>Jenkins</td><td>Automation server</td><td>Runs the declarative <code>jenkinsfile</code> with seven stages and the Maven tool named <code>maven</code></td><td>Building, testing and deploying on every change</td></tr>
@@ -125,8 +126,8 @@ svg{width:100%;height:auto;display:block}
   </table></div>
 
   <h3>Methodologies and practices</h3>
-  <div class="table" tabindex="0" role="region" aria-label="Practices table"><table>
-    <caption>Methodologies and practices and where they show up.</caption>
+  <p class="cap" id="practices-cap">Methodologies and practices and where they show up.</p>
+  <div class="table" tabindex="0" role="region" aria-labelledby="practices-cap"><table aria-labelledby="practices-cap">
     <thead><tr><th>Practice</th><th>How it is applied</th></tr></thead>
     <tbody>
       <tr><td>CI/CD and pipeline as code</td><td>The whole flow is versioned in <code>jenkinsfile</code> (2022) and in <code>.github/workflows</code> (added later)</td></tr>
@@ -176,12 +177,14 @@ fetch('report.json').then(function (r) { if (!r.ok) throw new Error(r.status); r
     [t.test, t.status, t.expected + (t.as_expected === false ? ' (mismatch)' : ''), t.message || '—', t.why || '—'].forEach(function (v, i) {
       var td = document.createElement('td');
       if (i === 1) { var s = document.createElement('span'); s.className = 'pill ' + v; s.textContent = v; td.append(s); } else td.textContent = v;
+      if (i === 0) td.lang = 'es'; // test names are Spanish (ValidarFecha...)
       tr.append(td);
     });
     tbody.append(tr);
   });
   if (rep.gif_probe) document.getElementById('gif-probe').textContent = 'Probe in this CI run: ' + rep.gif_probe;
   document.getElementById('report-table').hidden = false;
+  document.getElementById('report-cap').hidden = false;
 }).catch(function () {
   document.getElementById('report-meta').textContent = 'The report is published by the Pages workflow after the CI run. Open the CI badge above for the latest run.';
 });

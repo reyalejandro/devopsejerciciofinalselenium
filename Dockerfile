@@ -6,8 +6,9 @@ FROM maven:3-amazoncorretto-8-debian@sha256:1b7e0497fb00726dc71980ec9ea0715f4160
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
+# Reintentos: Maven Central a veces responde 429 o 503.
 # Las pruebas de 2022 están en src/main/webapp/selenium: se sacan para que Tomcat no sirva sus .java.
-RUN rm -rf src/main/webapp/selenium && mvn -B -q package
+RUN rm -rf src/main/webapp/selenium && mvn -B -q -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000 package
 
 # Imagen que corre las pruebas Selenium (docker compose run selenium): JDK 8, Maven,
 # Python y Chromium con su ChromeDriver, de los repositorios firmados de Debian.

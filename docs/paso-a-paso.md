@@ -104,7 +104,7 @@ Las imágenes base están fijadas por digest. Se usa Tomcat 9.0 porque Tomcat 8.
 
 [`compose.yaml`](../compose.yaml) define dos servicios:
 
-- `tomcat`: la imagen por defecto del `Dockerfile`, publicada en `8081:8081` y con el alias de red `tomcat.example.com`. Así las pruebas de 2022 encuentran el host que tienen escrito sin cambiar una línea.
+- `tomcat`: la imagen por defecto del `Dockerfile`, publicada en `127.0.0.1:8081` (sólo accesible desde esta máquina) y con el alias de red `tomcat.example.com`. Así las pruebas de 2022 encuentran el host que tienen escrito sin cambiar una línea.
 - `selenium`: la etapa `selenium`, depende de `tomcat` y monta el repo en `/work`. Las variables `GITHUB_*` y `SMOKE` sólo tienen valor en GitHub Actions y van al encabezado de `report.json`.
 
 Dos archivos más acompañan este paso: [`.gitignore`](../.gitignore) ignora lo que generan las pruebas en la carpeta montada (`cp.txt`, `selenium-src/`, `selenium-classes/`, `report.json`, `page.html`, `target/`), y [`.gitattributes`](../.gitattributes) fuerza fin de línea LF en los `.sh`, para que un clon en Windows no le pase a bash un script con CRLF.
@@ -118,12 +118,15 @@ Dos archivos más acompañan este paso: [`.gitignore`](../.gitignore) ignora lo 
 3. Copia las pruebas a `selenium-src/`, reemplaza con `sed` el literal de 97 KB de `WTSPage.java` y las compila con `javac` en `selenium-classes/` (creada antes con `mkdir`).
 4. Copia el ChromeDriver de Debian a la caché de WebDriverManager y fija esa versión con `-Dwdm.chromeDriverVersion`.
 5. Corre `GifProbe` (paso 10) y después `run_selenium.py` (paso 9).
+6. Al salir, aunque algo falle, le devuelve al dueño del clon lo que escribió en la carpeta montada: el contenedor corre como root y, si no, `cp.txt`, `selenium-*/` y `report.json` quedarían a nombre de root.
+
+Los dos `mvn` (este y el del `Dockerfile`) reintentan las descargas: Maven Central a veces responde 429 o 503.
 
 ### Paso 9. `ci/run_selenium.py`: resultado esperado y `report.json`
 
 [`ci/run_selenium.py`](../ci/run_selenium.py) corre cada clase con `org.junit.runner.JUnitCore`, guarda estado, tiempo y motivo de la falla en `report.json` y **termina con error si algo difiere del esperado**. El diccionario `EXPECTED` fija que `test01` y `test05` pasan y que `test02`, `test03` y `test04` fallan, cada una con un patrón del motivo: la excepción y el método de `WTSPage` donde corta. Así una prueba que falle por otra causa (por ejemplo, Chrome que no arranca) no cuenta como esperada.
 
-Antes de correr nada, el script se prueba a sí mismo con `assert`: un mensaje de falla de ejemplo tiene que contar como esperado para `test02` y no para `test04`.
+Antes de correr nada, el script se prueba a sí mismo con `assert`: un mensaje de falla de ejemplo tiene que contar como esperado para `test02` y no para `test04`. Antes de escribir `report.json` comprueba que no lleve fechas: el archivo se publica en la página.
 
 ### Paso 10. `ci/GifProbe.java`: la evidencia de `test03`
 

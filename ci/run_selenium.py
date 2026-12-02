@@ -61,14 +61,16 @@ for t in tests:
     results.append(r)
 
 report = {
-    "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     "commit": os.environ.get("GITHUB_SHA", "")[:7],
     "run_url": f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
     "smoke": os.environ.get("SMOKE", ""),
     "gif_probe": os.environ.get("GIF_PROBE", ""),
     "tests": results,
 }
-pathlib.Path("report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+text = json.dumps(report, indent=2, ensure_ascii=False)
+# report.json se publica en la página: sin fechas ni horas de la corrida.
+assert not re.search(r"\d{4}-\d{2}-\d{2}", text), "report.json no debe llevar fechas"
+pathlib.Path("report.json").write_text(text, encoding="utf-8")
 
 wrong = [r["test"] for r in results if not r["as_expected"]]
 if wrong:

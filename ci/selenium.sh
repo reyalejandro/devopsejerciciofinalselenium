@@ -4,13 +4,15 @@
 # (JDK 8, Maven, Python 3, Chromium and its ChromeDriver): docker compose run --build --rm selenium
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The container runs as root: on exit, give what it wrote in the mounted clone back to the clone's owner.
+trap 'chown -R "$(stat -c %u:%g .)" cp.txt selenium-src selenium-classes report.json target 2>/dev/null || true' EXIT
 
 URL=http://tomcat.example.com:8081/rps/
 for i in $(seq 1 60); do curl -fs -o /dev/null "$URL" && break; sleep 2; done
 curl -fsS -o /dev/null "$URL"
 
 # Maven does not compile src/main/webapp/selenium: build the classpath and use javac.
-mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
+mvn -B -q -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000 dependency:build-classpath -Dmdep.outputFile=cp.txt
 # WTSPage.java has a ~97 KB string literal (the GIF in base64) and javac rejects it
 # ("constant string too long", limit 65535 bytes). Compile a copy where only that
 # literal is replaced; the repository code stays as in 2022.

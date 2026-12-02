@@ -4,7 +4,7 @@
 services:
   tomcat:
     build: .
-    ports: ["8081:8081"]
+    ports: ["127.0.0.1:8081:8081"] # sólo esta máquina
     networks:
       default:
         aliases: [tomcat.example.com] # el host que usan las pruebas de 2022
