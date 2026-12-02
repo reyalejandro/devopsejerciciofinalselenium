@@ -168,7 +168,7 @@ fetch('report.json').then(function (r) { if (!r.ok) throw new Error(r.status); r
   var passed = rep.tests.filter(function (t) { return t.status === 'passed'; }).length;
   var asExpected = rep.tests.every(function (t) { return t.as_expected !== false && t.status === t.expected; });
   meta.textContent = '';
-  meta.append('Generated ' + rep.generated + ' from commit ' + rep.commit + '. Smoke test: ' + rep.smoke + '. Selenium: ' + passed + ' of ' + rep.tests.length + ' passed, ' + (asExpected ? 'all as expected' : 'some results changed') + '. ');
+  meta.append('From commit ' + rep.commit + '. Smoke test: ' + rep.smoke + '. Selenium: ' + passed + ' of ' + rep.tests.length + ' passed, ' + (asExpected ? 'all as expected' : 'some results changed') + '. ');
   var a = document.createElement('a'); a.href = rep.run_url; a.textContent = 'Open the CI run'; meta.append(a);
   var tbody = document.querySelector('#report-table tbody');
   rep.tests.forEach(function (t) {
