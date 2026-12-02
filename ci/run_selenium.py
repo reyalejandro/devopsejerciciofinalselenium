@@ -10,7 +10,7 @@ import json, os, pathlib, re, subprocess, sys, time
 EXPECTED = {
     "test01_ValidarTitulo": ("passed", "", ""),
     "test02_ValidarFecha": ("failed", r"^java\.lang\.AssertionError in WTSPage\.validarTextoFecha$",
-                            "Asserts the page date contains '2022'; the JSP prints the server's current date."),
+                            "Asserts the page date contains a fixed year written in the test; the JSP prints the server's current date."),
     "test03_ValidarGIF": ("failed", r"^org\.openqa\.selenium\.TimeoutException: .*@id='congrats'.* in WTSPage\.validarGif$",
                           "Three bugs: the JSP renders id='conrgrats' (typo) and the Page Object waits for 'congrats'; "
                           "with the id fixed, getCssValue(\"url\") reads a CSS property that does not exist (the GIF is in "
