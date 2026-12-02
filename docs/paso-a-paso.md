@@ -63,7 +63,7 @@ Más tarde se agregó un séptimo stage, **Code Continuous Test**, primero con e
 
 ### Paso 4. Las pruebas Selenium
 
-Los commits siguientes. El orden en que conviene crear los archivos es de lo general a lo particular, porque cada uno usa al anterior:
+Llegan en los commits siguientes. El orden en que conviene crear los archivos es de lo general a lo particular, porque cada uno usa al anterior:
 
 1. [`selenium/base/TestBase.java`](../src/main/webapp/selenium/base/TestBase.java): `@BeforeClass` llama a `WebDriverManager.chromedriver().setup()`; `@Before` abre Chrome headless, fija esperas de 5 segundos y entra a `http://tomcat.example.com:8081/rps/`; `@After` cierra el navegador.
 2. [`selenium/base/SeleniumBase.java`](../src/main/webapp/selenium/base/SeleniumBase.java): envoltorios de acciones (`findElmnt`, `clickear`, `obtenerTexto`) y **esperas explícitas** con `WebDriverWait`.
@@ -82,7 +82,7 @@ En el original no se ejecutaban: Maven no compila nada que esté en `src/main/we
 
 - El stage «Code Analysis» pasó a `mvn sonar:sonar` y en el commit siguiente volvió a `mvn clean test`. Así quedó: abre el entorno de SonarQube pero no manda el análisis.
 - Se corrigió la regla CSS del GIF en los dos `index.jsp`. En el que se empaqueta, la regla quedó `#congrats` pero el `div` siguió como `conrgrats`, así que el GIF no se ve y `test03` no encuentra el elemento.
-- Último commit del `jenkinsfile`. Ahí termina el trabajo original.
+- Un último commit tocó el `jenkinsfile`: ahí termina el trabajo original.
 
 ---
 
