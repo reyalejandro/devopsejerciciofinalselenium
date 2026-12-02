@@ -23,7 +23,8 @@ FROM tomcat:9.0-jdk8-temurin@sha256:e2505bb4bba2e54db6d554ebb3a298a454b9eef3f986
 # Puerto 8081, el de la URL de las pruebas de 2022; usuario sin privilegios.
 RUN sed -i 's/port="8080"/port="8081"/' conf/server.xml \
  && useradd -r tomcat \
- && chown -R tomcat logs temp work webapps
+ && mkdir -p conf/Catalina/localhost \
+ && chown -R tomcat logs temp work webapps conf/Catalina
 COPY --from=build /app/target/*.war webapps/rps.war
 USER tomcat
 EXPOSE 8081

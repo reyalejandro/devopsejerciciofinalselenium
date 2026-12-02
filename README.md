@@ -3,7 +3,7 @@
 [![CI](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml/badge.svg)](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml)
 [![Pages](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/pages.yml/badge.svg)](https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/)
 
-> **English summary.** Final project of a DevOps course at Tsoft (Feb–Apr 2022): a declarative Jenkins pipeline checks out GitHub with stored credentials, opens a SonarQube environment, runs Maven compile, a unit-test stage (the repo has no unit tests, so it runs none) and WAR packaging, and deploys the WAR to Apache Tomcat 8 with the Deploy to container plugin. Selenium WebDriver UI tests (JUnit 4, Page Object, explicit waits, headless Chrome) target the deployed page. The 2022 code is kept as delivered. In December 2026 a Dockerfile and a GitHub Actions workflow were added: they build the WAR with `mvn package`, deploy it to a Tomcat 8.5 container, check it with curl and run the original Selenium tests, which exposed several bugs in them. The page is rebuilt on every push to main with the CI report of that commit: **https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/**
+> **English summary.** Final project of a DevOps course at Tsoft (Feb–Apr 2022): a declarative Jenkins pipeline checks out GitHub with stored credentials, opens a SonarQube environment, runs Maven compile, a unit-test stage (the repo has no unit tests, so it runs none) and WAR packaging, and deploys the WAR to Apache Tomcat 8 with the Deploy to container plugin. Selenium WebDriver UI tests (JUnit 4, Page Object, explicit waits, headless Chrome) target the deployed page. The 2022 code is kept as delivered. In December 2026 a Dockerfile, a Compose file and a GitHub Actions workflow were added: one command (`docker compose run --build --rm selenium`) builds the WAR with `mvn package`, deploys it to a Tomcat 9.0 container and runs the original Selenium tests in a container with Chromium; the CI also checks the page with curl. The tests exposed several bugs. The page is published after each successful CI run on main, with that run's report: **https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/**
 
 ## Qué resuelve
 
@@ -25,7 +25,7 @@ flowchart LR
     G --> H["Continuous Test<br/>(stage vacío)"]
   end
   subgraph GA["GitHub Actions (2026, ci.yml)"]
-    I["docker build<br/>mvn package"] --> K["Tomcat 8.5<br/>:8081/rps"]
+    I["docker compose<br/>mvn package"] --> K["Tomcat 9.0<br/>:8081/rps"]
     K --> L["curl<br/>smoke test"]
     L --> M["Selenium 2022<br/>Chrome headless"]
     M --> N["report.json<br/>GitHub Pages"]
@@ -46,20 +46,20 @@ flowchart LR
    - `WTSPage` es el **Page Object** de la página; las pruebas validan el título, la fecha, el GIF, el texto del deploy y un clic.
    - El stage «Code Continuous Test» del Jenkinsfile quedó con `echo ''`: las pruebas no se ejecutaban desde el pipeline.
 
-El host del Tomcat se reemplazó por `tomcat.example.com`.
+El host del Tomcat se reemplazó por `tomcat.example.com`. El repo se llamaba `devopsejerciciofinalselenium`, que es la URL que todavía figura en el checkout del `jenkinsfile`; GitHub redirige ese nombre viejo al actual.
 
 ### Reproducción en GitHub Actions (2026)
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada push y pull request:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada push a `main`, en cada pull request y a mano (`workflow_dispatch`); si llega un commit nuevo a la misma rama, cancela la corrida anterior:
 
-1. `docker build` usa el [`Dockerfile`](Dockerfile): una etapa con Maven y JDK 8 corre `mvn package` y otra copia el WAR a `tomcat:8.5-jdk8-temurin` como `rps.war`.
-2. Levanta el contenedor en el puerto 8081 y apunta `tomcat.example.com` a 127.0.0.1, así las pruebas usan la misma URL que en 2022 (`http://tomcat.example.com:8081/rps/`).
-3. **Smoke test con curl:** pide `/rps/` y verifica el título «Hola TSOFT!!» y el botón. También guarda como evidencia el `Content-Type` y cómo llegan la «ó» y la fecha.
-4. [`ci/selenium.sh`](ci/selenium.sh): Maven no compila `src/main/webapp/selenium`, así que el script arma el classpath con `mvn dependency:build-classpath` y compila las pruebas con `javac`. Después corre [`ci/GifProbe.java`](ci/GifProbe.java) (evidencia para `test03`, ver abajo).
-5. [`ci/run_selenium.py`](ci/run_selenium.py) corre cada clase con `org.junit.runner.JUnitCore` en Chrome headless, escribe `report.json` y **falla si algún resultado difiere del esperado**. `actions/upload-artifact` guarda `report.json` como artefacto de la corrida.
-6. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) corre en **cada push a `main`** (no sólo cuando cambia `site/`): reutiliza ese CI para el mismo commit, baja `report.json` con `actions/download-artifact` y publica [`site/index.html`](site/index.html) en GitHub Pages. Así el reporte de la página corresponde siempre al último commit de `main`.
+1. `docker compose build` arma las imágenes del [`Dockerfile`](Dockerfile): una etapa con Maven y JDK 8 corre `mvn package` (sin las fuentes de las pruebas, para que Tomcat no las sirva) y otra copia el WAR a `tomcat:9.0-jdk8-temurin` como `rps.war`. Tomcat 8.5, el más parecido al de 2022, no tiene soporte desde marzo de 2024. Las imágenes base están fijadas por digest y Tomcat corre con un usuario sin privilegios.
+2. `docker compose up -d tomcat` levanta Tomcat en el puerto 8081 con el nombre de red `tomcat.example.com`, y el runner apunta ese nombre a 127.0.0.1: así las pruebas usan la misma URL que en 2022 (`http://tomcat.example.com:8081/rps/`).
+3. **Smoke test con curl:** pide `/rps/` y verifica el título «Hola TSOFT!!» y el botón, que `/rps/selenium/base/TestBase.java` responda 404 y que Tomcat no corra como root. También guarda como evidencia el `Content-Type` y cómo llegan la «ó» y la fecha.
+4. `docker compose run --build --rm selenium`, el mismo comando del inicio rápido, corre [`ci/selenium.sh`](ci/selenium.sh) en un contenedor con JDK 8, Maven, Python y Chromium con su ChromeDriver (paquetes de Debian). Maven no compila `src/main/webapp/selenium`, así que el script arma el classpath con `mvn dependency:build-classpath` y compila las pruebas con `javac`. Después corre [`ci/GifProbe.java`](ci/GifProbe.java) (evidencia para `test03`, ver abajo).
+5. [`ci/run_selenium.py`](ci/run_selenium.py) corre cada clase con `org.junit.runner.JUnitCore` en Chromium headless, escribe `report.json` y **falla si algún resultado difiere del esperado**: compara el estado y, en las fallas esperadas, también el motivo (la excepción y el método de `WTSPage` donde corta), así una prueba que falle por otra causa no pasa por esperada. `actions/upload-artifact` guarda `report.json` como artefacto de la corrida.
+6. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) arranca cuando termina bien una corrida del CI por un push a `main` (`workflow_run`): baja el `report.json` de esa misma corrida con `actions/download-artifact` y publica [`site/index.html`](site/index.html) en GitHub Pages. Así la página, el badge del CI y el enlace a la corrida muestran siempre la misma corrida, y el CI no corre dos veces.
 
-Resultado actual de las pruebas de 2022 (está fijado en `ci/run_selenium.py`):
+Resultado actual de las pruebas de 2022 (está fijado en `ci/run_selenium.py`, con el motivo de cada falla):
 
 | Prueba | Resultado | Motivo |
 |---|---|---|
@@ -85,21 +85,35 @@ Hay dos `index.jsp`. El que se empaqueta es [`src/main/webapp/index.jsp`](src/ma
 
 ## Inicio rápido
 
-Requiere Docker. Después de clonar:
+Requiere Docker con Compose. Después de clonar:
 
 ```bash
-docker build -t rps . && docker run --rm -p 8081:8080 rps
+docker compose run --build --rm selenium
 ```
 
-Abrí http://localhost:8081/rps/. Ese comando hace lo mismo que los stages «Code Package» y «Code Deploy».
+Ese comando construye el WAR, levanta Tomcat (lo mismo que los stages «Code Package» y «Code Deploy»), corre las cinco pruebas Selenium en un contenedor con Chromium y deja los resultados en `report.json`. El CI corre exactamente ese comando. Tomcat queda levantado: abrí http://localhost:8081/rps/ y, al terminar, `docker compose down`.
 
-Para correr también las pruebas Selenium, con el contenedor anterior levantado en otra terminal:
+El Jenkinsfile no se puede correr tal cual: depende de un Jenkins con las credenciales `githubaccess`, `token_sonar` y `tomcat-user`, un servidor SonarQube y un Tomcat 8 propios.
 
-```bash
-bash ci/selenium.sh
-```
+## Qué hace cada archivo
 
-Necesita Linux con JDK 8 o superior, Maven, Python 3, Chrome y un ChromeDriver de la misma versión que Chrome, más una línea `127.0.0.1 tomcat.example.com` en `/etc/hosts`. En los runners de GitHub la variable `$CHROMEWEBDRIVER` apunta a ese ChromeDriver; en otra máquina no existe, así que el script usa el `chromedriver` del `PATH` (o la carpeta que pongas en `CHROMEWEBDRIVER`). Sólo está probado en el runner `ubuntu-24.04` de GitHub: la ruta de caché de WebDriverManager que usa el script (`linux64`) es la de Linux. El Jenkinsfile no se puede correr tal cual: depende de un Jenkins con las credenciales `githubaccess`, `token_sonar` y `tomcat-user`, un servidor SonarQube y un Tomcat 8 propios.
+| Archivo | Año | Qué hace |
+|---|---|---|
+| [`jenkinsfile`](jenkinsfile) | 2022 | Pipeline declarativo de Jenkins: checkout, SonarQube, compilación, pruebas unitarias, empaquetado y deploy a Tomcat |
+| [`pom.xml`](pom.xml) | 2022 | Proyecto Maven: empaqueta el WAR (Java 1.8) y declara Selenium, JUnit, WebDriverManager y SLF4J |
+| [`src/main/webapp/index.jsp`](src/main/webapp/index.jsp) y [`WEB-INF/web.xml`](src/main/webapp/WEB-INF/web.xml) | 2022 | La app que se despliega y se prueba |
+| [`index.jsp`](index.jsp) (raíz) | 2022 | Copia vieja que no se empaqueta (ver arriba) |
+| [`src/main/webapp/selenium/base`](src/main/webapp/selenium/base) | 2022 | `TestBase` abre Chrome headless en la URL del Tomcat; `SeleniumBase` tiene las esperas explícitas |
+| [`src/main/webapp/selenium/pages/WTSPage.java`](src/main/webapp/selenium/pages/WTSPage.java) | 2022 | Page Object: localizadores y validaciones de la página |
+| [`src/main/webapp/selenium/test`](src/main/webapp/selenium/test) | 2022 | Las cinco pruebas JUnit |
+| [`Dockerfile`](Dockerfile) | 2026 | Build del WAR, imagen que corre las pruebas e imagen de Tomcat 9.0 con el WAR |
+| [`compose.yaml`](compose.yaml) | 2026 | Une Tomcat (`tomcat.example.com:8081`) y el contenedor de pruebas para correr todo con un comando |
+| [`ci/selenium.sh`](ci/selenium.sh) | 2026 | Espera a Tomcat, compila las pruebas con `javac` y corre la sonda y las pruebas |
+| [`ci/run_selenium.py`](ci/run_selenium.py) | 2026 | Corre cada prueba, compara estado y motivo con el esperado y escribe `report.json` |
+| [`ci/GifProbe.java`](ci/GifProbe.java) | 2026 | Sonda que muestra por qué `test03` no pasaría aunque se corrija el `id` |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | 2026 | CI: build, deploy, smoke test y pruebas Selenium |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | 2026 | Publica la página con el `report.json` de la corrida del CI |
+| [`site/index.html`](site/index.html) | 2026 | La página de GitHub Pages, en inglés |
 
 ## Herramientas y metodologías
 
@@ -113,19 +127,20 @@ Necesita Linux con JDK 8 o superior, Maven, Python 3, Chrome y un ChromeDriver d
 | SonarQube (plugin SonarQube Scanner) | Servidor de análisis estático | El stage abre `withSonarQubeEnv`, pero corre `mvn clean test` sin `sonar:sonar`, así que no manda el análisis | Detectar bugs, code smells y vulnerabilidades antes de desplegar |
 | Plugin Deploy to container | Plugin de Jenkins | Sube `**/*.war` a Tomcat 8 en el contexto `rps` | Desplegar un WAR sin copiarlo a mano |
 | Maven | Herramienta de build de Java | Compila y empaqueta el WAR (`pom.xml`, Java 1.8), corre `mvn test` sin pruebas que ejecutar y arma el classpath de las pruebas Selenium | Builds repetibles con dependencias declaradas |
-| Eclipse Temurin (JDK 8) y `javac` | Distribución de OpenJDK y su compilador | Imágenes base `maven:3.9-eclipse-temurin-8` (build) y `tomcat:8.5-jdk8-temurin` (runtime); `javac` compila las pruebas Selenium y `GifProbe` | Compilar y ejecutar Java con un JDK libre y fijado |
+| Amazon Corretto y Eclipse Temurin (JDK 8), `javac` | Distribuciones de OpenJDK y el compilador de Java | Imágenes base `maven:3-amazoncorretto-8-debian` (build y pruebas) y `tomcat:9.0-jdk8-temurin` (runtime); `javac` compila las pruebas Selenium y `GifProbe` | Compilar y ejecutar Java 8 con JDKs libres y fijados |
 | Java 8 y JSP | Lenguaje y páginas Java del lado del servidor | `src/main/webapp/index.jsp` muestra un título, un texto, la fecha del servidor, un botón y un GIF en CSS; el `index.jsp` de la raíz es una copia vieja que no se empaqueta | La app que se prueba |
-| Apache Tomcat | Contenedor de servlets Java | Tomcat 8 en 2022; contenedor `tomcat:8.5-jdk8-temurin` en el CI | Ejecutar apps web Java empaquetadas como WAR |
+| Apache Tomcat | Contenedor de servlets Java | Tomcat 8 en 2022; hoy un contenedor `tomcat:9.0-jdk8-temurin` en el puerto 8081 y sin root | Ejecutar apps web Java empaquetadas como WAR |
 | Selenium WebDriver 3.141.59 | Librería de automatización de navegadores | Abre la página desplegada y valida título, fecha, GIF, texto y clic | Pruebas de interfaz de punta a punta |
 | JUnit 4.13.2 | Framework de pruebas de Java | Estructura las pruebas (`@Before`, `@After`, `@Test`) y las corre con `JUnitCore` | Organizar y reportar pruebas |
-| WebDriverManager 4.4.3 | Gestor de drivers para Selenium | Exporta la ruta de ChromeDriver; en el CI se le carga en caché el driver del runner | No instalar drivers a mano |
-| Chrome headless y ChromeDriver | Navegador sin ventana y su driver | Ejecutan las pruebas en un servidor sin pantalla | Correr pruebas de UI en CI |
+| WebDriverManager 4.4.3 | Gestor de drivers para Selenium | Exporta la ruta de ChromeDriver; en el contenedor de pruebas se le carga en caché el ChromeDriver de Debian | No instalar drivers a mano |
+| Chromium headless y ChromeDriver | Navegador sin ventana y su driver | Paquetes de Debian en el contenedor de pruebas; ejecutan las pruebas sin pantalla | Correr pruebas de UI en CI |
 | SLF4J | Fachada de logging de Java | Muestra los mensajes de WebDriverManager | Logs legibles |
 | Cucumber (sólo la propiedad `cucumber.version`) | Framework BDD | Está declarada en el `pom.xml` pero no hay dependencia ni features | Nada en este repo; quedó de una plantilla |
 | Git y GitHub | Control de versiones y hosting | Historial desde 2022 y origen del checkout de Jenkins | Trazabilidad de cada cambio |
-| Docker | Contenedores | `Dockerfile` multi-stage: build con Maven y luego imagen de Tomcat con el WAR | Correr la app con un comando en cualquier máquina |
-| GitHub Actions | CI de GitHub | `ci.yml` construye, despliega, hace smoke test y corre Selenium; `pages.yml` lo reutiliza y publica la página | Verificar el proyecto en cada push |
-| Artefactos de GitHub Actions (`actions/upload-artifact`, `actions/download-artifact`) | Almacenamiento de archivos de una corrida | `ci.yml` sube `report.json` y `pages.yml` lo baja dentro de `site/` | Pasar resultados entre jobs y workflows |
+| Docker | Contenedores | `Dockerfile` multi-stage: build con Maven, imagen que corre las pruebas e imagen de Tomcat con el WAR | El mismo entorno en cualquier máquina |
+| Docker Compose | Levanta varios contenedores juntos | `compose.yaml` levanta Tomcat como `tomcat.example.com` y el contenedor de pruebas al lado | Correr la app y las pruebas con un comando |
+| GitHub Actions | CI de GitHub | `ci.yml` construye, despliega, hace smoke test y corre Selenium; `pages.yml` publica la página después de cada corrida exitosa en `main` | Verificar el proyecto en cada push a `main` y en cada pull request |
+| Artefactos de GitHub Actions (`actions/upload-artifact`, `actions/download-artifact`) | Almacenamiento de archivos de una corrida | `ci.yml` sube `report.json` y `pages.yml` lo baja de esa misma corrida dentro de `site/` | Pasar resultados entre jobs y workflows |
 | curl | Cliente HTTP de línea de comandos | Comprueba que `/rps/` responda con el contenido esperado | Smoke test rápido después del deploy |
 | Python | Lenguaje de scripting | `ci/run_selenium.py` corre cada prueba y escribe `report.json` | Convertir la salida de las pruebas en datos |
 | Bash y utilidades de shell (`sed`, `grep`, `od`, `awk`, `find`) | Intérprete y herramientas de texto de Unix | `ci/selenium.sh` reemplaza el literal con `sed`, busca los `.java` con `find` y lee la versión de ChromeDriver con `awk`; el smoke test usa `grep` y `od -c` para mostrar los bytes de la «ó» | Automatizar pasos y dejar evidencia en el log |
@@ -145,18 +160,18 @@ Necesita Linux con JDK 8 o superior, Maven, Python 3, Chrome y un ChromeDriver d
 | Gestión de secretos | Jenkins usa credenciales por ID; el CI de 2026 no usa ningún secreto |
 | Pruebas de caracterización | El CI fija el resultado actual de cada prueba de 2022: si algo cambia, el build falla |
 | Contenedores y artefacto inmutable | El WAR se construye una vez dentro de la imagen y se despliega esa misma imagen |
-| Endurecimiento de la cadena de suministro y mínimo privilegio | Actions fijadas por SHA; `contents: read` y `pages: write` sólo en el job de deploy |
+| Endurecimiento de la cadena de suministro y mínimo privilegio | Actions fijadas por SHA e imágenes base por digest; `contents: read` y `pages: write` sólo en el job de deploy; Tomcat sin root |
 
 No se usaron Scrum ni Kanban: fue un trabajo individual de curso, sin tablero ni sprints registrados en el repo.
 
 ## Qué salió mal y cómo lo resolví
 
 - **Las pruebas Selenium nunca compilaban.** `WTSPage.java` tiene el GIF esperado como un literal de unos 97 KB y `javac` corta con «constant string too long» (el límite de una constante es 65.535 bytes). En 2022 no lo vi porque Maven no compila `src/main/webapp`. El CI compila una copia donde sólo se reemplaza ese literal; el código del repo queda igual.
-- **WebDriverManager 4.4.3 no conoce las versiones actuales de ChromeDriver** (Google cambió el sitio de descarga a partir de la versión 115). En el CI copio el ChromeDriver del runner a la caché de WebDriverManager y fijo esa versión con `-Dwdm.chromeDriverVersion`.
+- **WebDriverManager 4.4.3 no conoce las versiones actuales de ChromeDriver** (Google cambió el sitio de descarga a partir de la versión 115). En el contenedor de pruebas copio el ChromeDriver instalado a la caché de WebDriverManager y fijo esa versión con `-Dwdm.chromeDriverVersion`.
 - **Tres pruebas fallan por bugs reales de 2022:** la fecha fija «2022», el GIF de `test03` (typo `conrgrats` más una aserción que no puede pasar) y la codificación de la JSP (ver la tabla de arriba). Las dejé como están y el CI las marca como fallas esperadas, con el motivo.
 - **`test03` tenía más de un bug.** Al principio lo atribuí sólo al typo del `id`. La espera corta en ese primer error y oculta los otros dos (`getCssValue("url")` y el literal reemplazado en el CI); agregué `GifProbe` para comprobarlo en el navegador.
-- **La página podía quedar atrasada:** `pages.yml` sólo corría si cambiaba `site/**`, así que un cambio en el código no republicaba el reporte. Ahora corre en cada push a `main`.
-- **Las pruebas viajan dentro del WAR:** al estar en `src/main/webapp`, los `.java` se empaquetan y Tomcat los sirve como archivos estáticos.
+- **La página podía quedar atrasada o mostrar otra corrida:** primero `pages.yml` sólo corría si cambiaba `site/**`; después volvía a correr el CI por su cuenta, así que el badge y la página podían mostrar corridas distintas. Ahora publica el `report.json` de la corrida del CI que acaba de terminar.
+- **Las pruebas viajaban dentro del WAR:** al estar en `src/main/webapp`, los `.java` se empaquetaban y Tomcat los servía como archivos estáticos. El `Dockerfile` los saca antes de `mvn package` y el CI comprueba que respondan 404.
 - **Maven Central respondió 429** (demasiadas peticiones) en una corrida; la relancé y pasó.
 
 ## Qué mejoraría
@@ -174,4 +189,4 @@ No se usaron Scrum ni Kanban: fue un trabajo individual de curso, sin tablero ni
 3. **Arreglar los bugs de las pruebas y de la JSP:** comparar la fecha con el año actual; para `test03`, corregir el `id`, leer `getCssValue("background-image")` en lugar de `"url"` y comparar sólo el prefijo `url("data:image/gif;base64,` o un hash del GIF en vez de un literal de 97 KB (que además permitiría compilar sin reemplazos); y declarar `<%@ page pageEncoding="UTF-8" %>`.
 4. **Agregar pruebas unitarias reales** en `src/test/java` para que el stage «Code Unit Test» pruebe algo, y borrar el `index.jsp` de la raíz.
 5. **Un solo build:** `mvn verify` una vez en lugar de `clean` en cada stage.
-6. **Versiones actuales:** Selenium 4 (que ya trae Selenium Manager), JUnit 5 y un Tomcat con soporte.
+6. **Versiones actuales:** Selenium 4 (que ya trae Selenium Manager) y JUnit 5.
