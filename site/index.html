@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jenkins Tomcat Selenium</title>
-<meta name="description" content="A 2022 Jenkins pipeline (SonarQube, Maven, Tomcat, Selenium) and its 2026 reproduction on GitHub Actions, with the latest real test report.">
+<meta name="description" content="A 2022 Jenkins pipeline (SonarQube, Maven, Tomcat, Selenium) and its later reproduction on GitHub Actions, with the latest real test report.">
 <style>
 :root{--bg:#f7f7f5;--fg:#1d1d1b;--muted:#5f5f5a;--card:#fff;--line:#deded8;--accent:#0b6bcb;--ok:#1a7f37;--bad:#c62828;--warn:#9a6700}
 @media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ececea;--muted:#a3a39d;--card:#1e1e1c;--line:#34342f;--accent:#5aa7f0;--ok:#4ac26b;--bad:#ff7b72;--warn:#d4a72c}}
@@ -48,7 +48,7 @@ svg{width:100%;height:auto;display:block}
 </header>
 <main>
 <section id="home">
-  <h1>A 2022 Jenkins pipeline, running again in 2026</h1>
+  <h1>A 2022 Jenkins pipeline, running again on GitHub Actions</h1>
   <p class="muted">Final project of a DevOps course at Tsoft (Feb–Apr 2022): Jenkins checks out the code, runs Maven (its unit-test stage has no tests to run), packages a WAR, deploys it to Tomcat 8 and has Selenium UI tests for the deployed page. Today GitHub Actions rebuilds that WAR, deploys it to a Tomcat 9.0 container, checks it with curl and runs the original Selenium tests in headless Chromium. The report below is the real output of the latest CI run on <code>main</code>.</p>
   <p><a href="https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml"><img src="https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml/badge.svg" alt="CI status"></a></p>
 
@@ -79,12 +79,12 @@ svg{width:100%;height:auto;display:block}
 <section id="about">
   <h2>About</h2>
   <h3>What it is</h3>
-  <p>A course project that shows a full CI/CD flow for a Java web app: pipeline as code in Jenkins, a quality stage with SonarQube, a Maven build, deployment of a WAR to Apache Tomcat and browser tests with Selenium written with the Page Object pattern. The 2022 code is kept as it was delivered; the 2026 additions are a Dockerfile, a Compose file, two GitHub Actions workflows, a test script, a small Python runner, a diagnostic probe and this page.</p>
+  <p>A course project that shows a full CI/CD flow for a Java web app: pipeline as code in Jenkins, a quality stage with SonarQube, a Maven build, deployment of a WAR to Apache Tomcat and browser tests with Selenium written with the Page Object pattern. The 2022 code is kept as it was delivered; the later additions are a Dockerfile, a Compose file, two GitHub Actions workflows, a test script, a small Python runner, a diagnostic probe and this page.</p>
 
   <h3>Architecture</h3>
   <ol>
     <li><strong>2022, Jenkins:</strong> <code>jenkinsfile</code> checks out GitHub with a stored credential, opens the SonarQube environment, runs <code>mvn clean compile</code>, <code>mvn clean test</code> (there is no <code>src/test</code>, so no unit test runs) and <code>mvn clean package</code>, and deploys <code>**/*.war</code> to Tomcat 8 under <code>/rps</code> with the Deploy to container plugin.</li>
-    <li><strong>2026, GitHub Actions:</strong> <code>docker compose</code> builds the <code>Dockerfile</code>: a Maven + JDK 8 stage runs <code>mvn package</code> (without the test sources, so Tomcat does not serve them) and the WAR goes into a <code>tomcat:9.0-jdk8-temurin</code> image as <code>rps.war</code>, running as a non-root user. Tomcat 8.5, the closest to 2022, has been end-of-life since March 2024. Tomcat listens on port 8081 under the network name <code>tomcat.example.com</code>, the same URL the tests use. Base images are pinned by digest.</li>
+    <li><strong>Later, GitHub Actions:</strong> <code>docker compose</code> builds the <code>Dockerfile</code>: a Maven + JDK 8 stage runs <code>mvn package</code> (without the test sources, so Tomcat does not serve them) and the WAR goes into a <code>tomcat:9.0-jdk8-temurin</code> image as <code>rps.war</code>, running as a non-root user. Tomcat 8.5, the closest to 2022, has been end-of-life since March 2024. Tomcat listens on port 8081 under the network name <code>tomcat.example.com</code>, the same URL the tests use. Base images are pinned by digest.</li>
     <li><strong>Smoke test:</strong> curl gets <code>/rps/</code> and checks the title and the button, that the test sources answer 404 and that Tomcat does not run as root.</li>
     <li><strong>Selenium:</strong> <code>docker compose run selenium</code> starts a container with JDK 8, Maven, Python and Chromium that runs <code>ci/selenium.sh</code>: it compiles the tests with <code>javac</code> against the Maven classpath, runs <code>ci/GifProbe.java</code> and then each test class with JUnit in headless Chromium. <code>ci/run_selenium.py</code> compares every result, and the reason of every expected failure (exception and Page Object method), with the expected one, and the CI uploads <code>report.json</code> as an artifact.</li>
     <li><strong>Pages:</strong> <code>pages.yml</code> starts when a CI run on <code>main</code> succeeds, downloads that run's <code>report.json</code> and publishes this page, so the page, the CI badge and the run link show the same run.</li>
@@ -92,7 +92,7 @@ svg{width:100%;height:auto;display:block}
 
   <h3>Tools</h3>
   <div class="table" tabindex="0" role="region" aria-label="Tools table"><table>
-    <caption>Every tool in the repository, 2022 and 2026.</caption>
+    <caption>Every tool in the repository, original and added later.</caption>
     <thead><tr><th>Tool</th><th>What it is</th><th>What it does here</th><th>What it is for</th></tr></thead>
     <tbody>
       <tr><td>Jenkins</td><td>Automation server</td><td>Runs the declarative <code>jenkinsfile</code> with seven stages and the Maven tool named <code>maven</code></td><td>Building, testing and deploying on every change</td></tr>
@@ -118,7 +118,7 @@ svg{width:100%;height:auto;display:block}
       <tr><td>curl</td><td>HTTP client</td><td>Checks that <code>/rps/</code> answers and contains the expected text</td><td>Fast smoke test after deploy</td></tr>
       <tr><td>Python</td><td>Scripting language</td><td><code>ci/run_selenium.py</code> runs each test and writes <code>report.json</code></td><td>Turning test output into data</td></tr>
       <tr><td>Bash and shell tools (<code>sed</code>, <code>grep</code>, <code>od</code>, <code>awk</code>, <code>find</code>)</td><td>Unix shell and text tools</td><td><code>ci/selenium.sh</code> swaps the literal with <code>sed</code>, finds sources with <code>find</code> and reads the ChromeDriver version with <code>awk</code>; the smoke test uses <code>grep</code> and <code>od -c</code> to show the bytes of the "ó"</td><td>Automating steps and leaving evidence in the log</td></tr>
-      <tr><td><code>GifProbe</code> (2026)</td><td>Java diagnostic program using Selenium</td><td>Fixes the id in the browser only and reads <code>getCssValue("url")</code> and <code>background-image</code></td><td>Proving why <code>test03</code> fails without touching the 2022 code</td></tr>
+      <tr><td><code>GifProbe</code> (added later)</td><td>Java diagnostic program using Selenium</td><td>Fixes the id in the browser only and reads <code>getCssValue("url")</code> and <code>background-image</code></td><td>Proving why <code>test03</code> fails without touching the 2022 code</td></tr>
       <tr><td>GitHub Pages</td><td>Static hosting</td><td>Hosts this page with the latest report</td><td>Free public documentation</td></tr>
       <tr><td>Mermaid</td><td>Diagrams as text</td><td>Flow diagram in the README</td><td>Diagrams that live with the code</td></tr>
     </tbody>
@@ -129,7 +129,7 @@ svg{width:100%;height:auto;display:block}
     <caption>Methodologies and practices and where they show up.</caption>
     <thead><tr><th>Practice</th><th>How it is applied</th></tr></thead>
     <tbody>
-      <tr><td>CI/CD and pipeline as code</td><td>The whole flow is versioned in <code>jenkinsfile</code> (2022) and in <code>.github/workflows</code> (2026)</td></tr>
+      <tr><td>CI/CD and pipeline as code</td><td>The whole flow is versioned in <code>jenkinsfile</code> (2022) and in <code>.github/workflows</code> (added later)</td></tr>
       <tr><td>Page Object Model</td><td><code>WTSPage</code> holds the locators and actions; tests only call its methods</td></tr>
       <tr><td>Explicit waits</td><td><code>SeleniumBase</code> waits with <code>WebDriverWait</code> for presence or clickability instead of fixed sleeps</td></tr>
       <tr><td>Shift-left quality</td><td>SonarQube was placed before compile and deploy (it did not send the analysis; see the SonarQube row in Tools above)</td></tr>
@@ -148,7 +148,7 @@ svg{width:100%;height:auto;display:block}
     <li><code>test03</code> has three bugs. (1) It waits for <code>#congrats</code> and the JSP renders <code>id="conrgrats"</code>, so it stops with a <code>TimeoutException</code>; that is the only error the report shows. (2) With the id fixed, it compares against <code>getCssValue("url")</code>, but <code>url</code> is not a CSS property: the probe shows Chrome returns <code>""</code>, and <code>background-image</code> starts with <code>url("data:…</code> (double quotes) while the expected literal uses single quotes. (3) In CI the 97 KB expected literal is replaced so javac can compile, so test03 cannot pass in CI whatever is fixed. <span id="gif-probe"></span></li>
     <li>There are two <code>index.jsp</code> files. Only <code>src/main/webapp/index.jsp</code> is packaged (Maven builds the WAR from <code>src/main/webapp</code> and the Dockerfile copies only <code>src</code>). The root one is an older copy uploaded on 1 March 2022, titled "Hello World"; it is the only one with the correct id <code>congrats</code>. It is not used by any build.</li>
     <li><code>test04</code> looks for "ó", but the JSP has no <code>pageEncoding</code>: Tomcat answers <code>charset=ISO-8859-1</code> and the UTF-8 bytes arrive as "Ã³".</li>
-    <li>Because the tests are under <code>src/main/webapp</code>, the 2022 WAR packaged their <code>.java</code> files and Tomcat served them. The 2026 <code>Dockerfile</code> removes them before <code>mvn package</code>, and the CI checks they answer 404.</li>
+    <li>Because the tests are under <code>src/main/webapp</code>, the 2022 WAR packaged their <code>.java</code> files and Tomcat served them. The added <code>Dockerfile</code> removes them before <code>mvn package</code>, and the CI checks they answer 404.</li>
   </ul>
 
   <h3>Run it</h3>
@@ -161,7 +161,7 @@ docker compose down</code></pre>
   <p><a href="https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium">Source code and README on GitHub</a></p>
 </section>
 </main>
-<footer><p class="muted">Alejandro Rey · Tsoft DevOps course, 2022 · CI reproduction, December 2026</p></footer>
+<footer><p class="muted">Alejandro Rey · Tsoft DevOps course, 2022 · CI reproduction added later</p></footer>
 <script>
 fetch('report.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (rep) {
   var meta = document.getElementById('report-meta');

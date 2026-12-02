@@ -1,15 +1,15 @@
-# Jenkins + SonarQube + Tomcat + Selenium: pipeline CI/CD de una app Java (2022, reproducido en 2026)
+# Jenkins + SonarQube + Tomcat + Selenium: pipeline CI/CD de una app Java (2022, reproducido después)
 
 [![CI](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml/badge.svg)](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml)
 [![Pages](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/pages.yml/badge.svg)](https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/)
 
-> **English summary.** Final project of a DevOps course at Tsoft (Feb–Apr 2022): a declarative Jenkins pipeline checks out GitHub with stored credentials, opens a SonarQube environment, runs Maven compile, a unit-test stage (the repo has no unit tests, so it runs none) and WAR packaging, and deploys the WAR to Apache Tomcat 8 with the Deploy to container plugin. Selenium WebDriver UI tests (JUnit 4, Page Object, explicit waits, headless Chrome) target the deployed page. The 2022 code is kept as delivered. In December 2026 a Dockerfile, a Compose file and a GitHub Actions workflow were added: one command (`docker compose run --build --rm selenium`) builds the WAR with `mvn package`, deploys it to a Tomcat 9.0 container and runs the original Selenium tests in a container with Chromium; the CI also checks the page with curl. The tests exposed several bugs. The page is published after each successful CI run on main, with that run's report: **https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/**
+> **English summary.** Final project of a DevOps course at Tsoft (Feb–Apr 2022): a declarative Jenkins pipeline checks out GitHub with stored credentials, opens a SonarQube environment, runs Maven compile, a unit-test stage (the repo has no unit tests, so it runs none) and WAR packaging, and deploys the WAR to Apache Tomcat 8 with the Deploy to container plugin. Selenium WebDriver UI tests (JUnit 4, Page Object, explicit waits, headless Chrome) target the deployed page. The 2022 code is kept as delivered. Later, a Dockerfile, a Compose file and a GitHub Actions workflow were added: one command (`docker compose run --build --rm selenium`) builds the WAR with `mvn package`, deploys it to a Tomcat 9.0 container and runs the original Selenium tests in a container with Chromium; the CI also checks the page with curl. The tests exposed several bugs. The page is published after each successful CI run on main, with that run's report: **https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/**
 
 ## Qué resuelve
 
 Muestra el camino completo de una app web Java desde el commit hasta el servidor: el pipeline baja el código, pasa por un control de calidad, compila, corre pruebas, empaqueta un WAR, lo despliega en Tomcat y define pruebas de interfaz contra la app desplegada. Es el ejercicio final del curso de DevOps de Tsoft (febrero a abril de 2022).
 
-En diciembre de 2026 le agregué, en commits nuevos y sin tocar el código de 2022, una reproducción ejecutable en GitHub Actions y una página pública que muestra el último reporte real.
+Más tarde le agregué, en commits nuevos y sin tocar el código de 2022, una reproducción ejecutable en GitHub Actions y una página pública que muestra el último reporte real.
 
 ## Flujo
 
@@ -24,7 +24,7 @@ flowchart LR
     F --> G["Deploy<br/>Tomcat 8 /rps"]
     G --> H["Continuous Test<br/>(stage vacío)"]
   end
-  subgraph GA["GitHub Actions (2026, ci.yml)"]
+  subgraph GA["GitHub Actions (ci.yml)"]
     I["docker compose<br/>mvn package"] --> K["Tomcat 9.0<br/>:8081/rps"]
     K --> L["curl<br/>smoke test"]
     L --> M["Selenium 2022<br/>Chrome headless"]
@@ -48,7 +48,7 @@ flowchart LR
 
 El host del Tomcat se reemplazó por `tomcat.example.com`. El repo se llamaba `devopsejerciciofinalselenium`, que es la URL que todavía figura en el checkout del `jenkinsfile`; GitHub redirige ese nombre viejo al actual.
 
-### Reproducción en GitHub Actions (2026)
+### Reproducción en GitHub Actions
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada push a `main`, en cada pull request y a mano (`workflow_dispatch`); si llega un commit nuevo a la misma rama, cancela la corrida anterior:
 
@@ -106,14 +106,14 @@ El Jenkinsfile no se puede correr tal cual: depende de un Jenkins con las creden
 | [`src/main/webapp/selenium/base`](src/main/webapp/selenium/base) | 2022 | `TestBase` abre Chrome headless en la URL del Tomcat; `SeleniumBase` tiene las esperas explícitas |
 | [`src/main/webapp/selenium/pages/WTSPage.java`](src/main/webapp/selenium/pages/WTSPage.java) | 2022 | Page Object: localizadores y validaciones de la página |
 | [`src/main/webapp/selenium/test`](src/main/webapp/selenium/test) | 2022 | Las cinco pruebas JUnit |
-| [`Dockerfile`](Dockerfile) | 2026 | Build del WAR, imagen que corre las pruebas e imagen de Tomcat 9.0 con el WAR |
-| [`compose.yaml`](compose.yaml) | 2026 | Une Tomcat (`tomcat.example.com:8081`) y el contenedor de pruebas para correr todo con un comando |
-| [`ci/selenium.sh`](ci/selenium.sh) | 2026 | Espera a Tomcat, compila las pruebas con `javac` y corre la sonda y las pruebas |
-| [`ci/run_selenium.py`](ci/run_selenium.py) | 2026 | Corre cada prueba, compara estado y motivo con el esperado y escribe `report.json` |
-| [`ci/GifProbe.java`](ci/GifProbe.java) | 2026 | Sonda que muestra por qué `test03` no pasaría aunque se corrija el `id` |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | 2026 | CI: build, deploy, smoke test y pruebas Selenium |
-| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | 2026 | Publica la página con el `report.json` de la corrida del CI |
-| [`site/index.html`](site/index.html) | 2026 | La página de GitHub Pages, en inglés |
+| [`Dockerfile`](Dockerfile) | después | Build del WAR, imagen que corre las pruebas e imagen de Tomcat 9.0 con el WAR |
+| [`compose.yaml`](compose.yaml) | después | Une Tomcat (`tomcat.example.com:8081`) y el contenedor de pruebas para correr todo con un comando |
+| [`ci/selenium.sh`](ci/selenium.sh) | después | Espera a Tomcat, compila las pruebas con `javac` y corre la sonda y las pruebas |
+| [`ci/run_selenium.py`](ci/run_selenium.py) | después | Corre cada prueba, compara estado y motivo con el esperado y escribe `report.json` |
+| [`ci/GifProbe.java`](ci/GifProbe.java) | después | Sonda que muestra por qué `test03` no pasaría aunque se corrija el `id` |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | después | CI: build, deploy, smoke test y pruebas Selenium |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | después | Publica la página con el `report.json` de la corrida del CI |
+| [`site/index.html`](site/index.html) | después | La página de GitHub Pages, en inglés |
 
 ## Herramientas y metodologías
 
@@ -144,7 +144,7 @@ El Jenkinsfile no se puede correr tal cual: depende de un Jenkins con las creden
 | curl | Cliente HTTP de línea de comandos | Comprueba que `/rps/` responda con el contenido esperado | Smoke test rápido después del deploy |
 | Python | Lenguaje de scripting | `ci/run_selenium.py` corre cada prueba y escribe `report.json` | Convertir la salida de las pruebas en datos |
 | Bash y utilidades de shell (`sed`, `grep`, `od`, `awk`, `find`) | Intérprete y herramientas de texto de Unix | `ci/selenium.sh` reemplaza el literal con `sed`, busca los `.java` con `find` y lee la versión de ChromeDriver con `awk`; el smoke test usa `grep` y `od -c` para mostrar los bytes de la «ó» | Automatizar pasos y dejar evidencia en el log |
-| `GifProbe` (Selenium, 2026) | Programa Java de diagnóstico | Corrige el `id` sólo en el navegador y lee `getCssValue("url")` y `background-image` | Probar por qué `test03` falla, sin tocar el código de 2022 |
+| `GifProbe` (Selenium) | Programa Java de diagnóstico | Corrige el `id` sólo en el navegador y lee `getCssValue("url")` y `background-image` | Probar por qué `test03` falla, sin tocar el código de 2022 |
 | GitHub Pages | Hosting estático de GitHub | Publica `site/index.html` con el último `report.json` | Documentación pública y gratuita |
 | Mermaid | Diagramas como texto | Diagrama de flujo de este README | Diagramas versionados junto al código |
 
@@ -152,12 +152,12 @@ El Jenkinsfile no se puede correr tal cual: depende de un Jenkins con las creden
 
 | Metodología o práctica | Cómo se aplica en el repo |
 |---|---|
-| CI/CD y pipeline as code | Todo el flujo está versionado: `jenkinsfile` (2022) y `.github/workflows` (2026) |
+| CI/CD y pipeline as code | Todo el flujo está versionado: `jenkinsfile` (2022) y `.github/workflows` (agregado después) |
 | Page Object Model | `WTSPage` guarda los localizadores y las acciones; las pruebas sólo llaman a sus métodos |
 | Esperas explícitas | `SeleniumBase` espera presencia o clickeabilidad con `WebDriverWait` en vez de pausas fijas |
 | Shift-left de calidad | SonarQube está antes de compilar y desplegar (aunque no mandaba el análisis; ver abajo) |
 | Smoke test y pruebas post-deploy | curl y Selenium verifican la app desplegada, no sólo el código |
-| Gestión de secretos | Jenkins usa credenciales por ID; el CI de 2026 no usa ningún secreto |
+| Gestión de secretos | Jenkins usa credenciales por ID; el CI actual no usa ningún secreto |
 | Pruebas de caracterización | El CI fija el resultado actual de cada prueba de 2022: si algo cambia, el build falla |
 | Contenedores y artefacto inmutable | El WAR se construye una vez dentro de la imagen y se despliega esa misma imagen |
 | Endurecimiento de la cadena de suministro y mínimo privilegio | Actions fijadas por SHA e imágenes base por digest; `contents: read` y `pages: write` sólo en el job de deploy; Tomcat sin root |
