@@ -34,6 +34,8 @@ flowchart LR
 
 ## Paso a paso
 
+Para reconstruir el proyecto desde cero, archivo por archivo, con los comandos y la salida esperada de cada paso: [docs/paso-a-paso.md](docs/paso-a-paso.md).
+
 ### Pipeline original de Jenkins (2022)
 
 1. **Checkout** con una credencial guardada en Jenkins (`credentialsId: 'githubaccess'`), no un usuario y contraseña en el Jenkinsfile.
@@ -114,6 +116,7 @@ El Jenkinsfile no se puede correr tal cual: depende de un Jenkins con las creden
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | después | CI: build, deploy, smoke test y pruebas Selenium |
 | [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | después | Publica la página con el `report.json` de la corrida del CI |
 | [`site/index.html`](site/index.html) | después | La página de GitHub Pages, en inglés |
+| [`docs/paso-a-paso.md`](docs/paso-a-paso.md) | después | Guía para armar el proyecto de 0 a 100 |
 
 ## Herramientas y metodologías
 
