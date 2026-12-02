@@ -25,7 +25,7 @@ jobs:
       - name: Build the images (WAR on Tomcat 9.0, Selenium runner)
         run: docker compose build
 
-      - name: Deploy to Tomcat on :8081 (same host and port the 2022 tests use)
+      - name: Deploy to Tomcat on :8081 (same host and port the original tests use)
         run: |
           docker compose up -d tomcat
           echo "127.0.0.1 tomcat.example.com" | sudo tee -a /etc/hosts

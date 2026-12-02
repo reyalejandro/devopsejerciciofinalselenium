@@ -3,7 +3,7 @@
 [![CI](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml/badge.svg)](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/ci.yml)
 [![Pages](https://github.com/reyalejandro/jenkins-sonarqube-tomcat-selenium/actions/workflows/pages.yml/badge.svg)](https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/)
 
-> **English summary.** Final project of a DevOps course at Tsoft: a declarative Jenkins pipeline checks out GitHub with stored credentials, opens a SonarQube environment, runs Maven compile, a unit-test stage (the repo has no unit tests, so it runs none) and WAR packaging, and deploys the WAR to Apache Tomcat 8 with the Deploy to container plugin. Selenium WebDriver UI tests (JUnit 4, Page Object, explicit waits, headless Chrome) target the deployed page. The original code is kept as delivered. Later, a Dockerfile, a Compose file and a GitHub Actions workflow were added: one command (`docker compose run --build --rm selenium`) builds the WAR with `mvn package`, deploys it to a Tomcat 9.0 container and runs the original Selenium tests in a container with Chromium; the CI also checks the page with curl. The tests exposed several bugs. The page is published after each successful CI run on main, with that run's report: **https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/**
+> **English summary.** Final project of a DevOps course at Tsoft: a declarative Jenkins pipeline checks out GitHub with stored credentials, opens a SonarQube environment, runs Maven compile, a unit-test stage (the repo has no unit tests, so it runs none) and WAR packaging, and deploys the WAR to Apache Tomcat 8 with the Deploy to container plugin. Selenium WebDriver UI tests (JUnit 4, Page Object, explicit waits, headless Chrome) target the deployed page. The original code is kept as delivered, except the Tomcat host, replaced by `tomcat.example.com`. Later, a Dockerfile, a Compose file and a GitHub Actions workflow were added: one command (`docker compose run --build --rm selenium`) builds the WAR with `mvn package`, deploys it to a Tomcat 9.0 container and runs the original Selenium tests in a container with Chromium; the CI also checks the page with curl. The tests exposed several bugs. The page is published after each successful CI run on main, with that run's report: **https://reyalejandro.github.io/jenkins-sonarqube-tomcat-selenium/**
 
 ## Qué resuelve
 
@@ -54,7 +54,7 @@ El host del Tomcat se reemplazó por `tomcat.example.com`. El repo se llamaba `d
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada push a `main`, en cada pull request y a mano (`workflow_dispatch`); si llega un commit nuevo a la misma rama, cancela la corrida anterior:
 
-1. `docker compose build` arma las imágenes del [`Dockerfile`](Dockerfile): una etapa con Maven y JDK 8 corre `mvn package` (sin las fuentes de las pruebas, para que Tomcat no las sirva) y otra copia el WAR a `tomcat:9.0-jdk8-temurin` como `rps.war`. Tomcat 8.5, el más parecido al original, ya no tiene soporte. Las imágenes base están fijadas por digest y Tomcat corre con un usuario sin privilegios.
+1. `docker compose build` arma las imágenes del [`Dockerfile`](Dockerfile): una etapa con Maven y JDK 8 corre `mvn package` (sin las fuentes de las pruebas, para que Tomcat no las sirva) y otra copia el WAR a `tomcat:9.0-jdk8-temurin` como `rps.war`. Tomcat 8.5, el más parecido al original, ya no tiene soporte. Las imágenes base están fijadas por digest, los paquetes de Debian (Chromium incluido) por una instantánea de snapshot.debian.org, y Tomcat corre con un usuario sin privilegios.
 2. `docker compose up -d tomcat` levanta Tomcat en el puerto 8081 con el nombre de red `tomcat.example.com`, y el runner apunta ese nombre a 127.0.0.1: así las pruebas usan la misma URL que el código original (`http://tomcat.example.com:8081/rps/`).
 3. **Smoke test con curl:** pide `/rps/` y verifica el título «Hola TSOFT!!» y el botón, que `/rps/selenium/base/TestBase.java` responda 404 y que Tomcat no corra como root. También guarda como evidencia el `Content-Type` y cómo llegan la «ó» y la fecha.
 4. `docker compose run --build --rm selenium`, el mismo comando del inicio rápido, corre [`ci/selenium.sh`](ci/selenium.sh) en un contenedor con JDK 8, Maven, Python y Chromium con su ChromeDriver (paquetes de Debian). Maven no compila `src/main/webapp/selenium`, así que el script arma el classpath con `mvn dependency:build-classpath` y compila las pruebas con `javac`. Después corre [`ci/GifProbe.java`](ci/GifProbe.java) (evidencia para `test03`, ver abajo).
@@ -69,7 +69,7 @@ Resultado actual de las pruebas originales (está fijado en `ci/run_selenium.py`
 | `test02_ValidarFecha` | falla | Espera que la fecha contenga un año fijo escrito en la prueba, y la JSP imprime la fecha actual del servidor |
 | `test03_ValidarGIF` | falla | Tres bugs juntos (ver abajo): el `id` con typo, `getCssValue("url")` y el literal que el CI reemplaza |
 | `test04_ValidarTextoDeploy` | falla | La JSP no declara `pageEncoding`: Tomcat responde `charset=ISO-8859-1` y la «ó» en UTF-8 llega como «Ã³» |
-| `test05_ValidarClick` | pasa | |
+| `test05_ValidarClick` | pasa | Sólo comprueba que el botón exista y acepte el clic: el botón no hace nada y la prueba no verifica ningún resultado |
 
 ### Por qué `test03` no pasaría aunque se corrija el `id`
 
@@ -163,7 +163,7 @@ El Jenkinsfile no se puede correr tal cual: depende de un Jenkins con las creden
 | Gestión de secretos | Jenkins usa credenciales por ID; el CI actual no usa ningún secreto |
 | Pruebas de caracterización | El CI fija el resultado actual de cada prueba original: si algo cambia, el build falla |
 | Contenedores y artefacto inmutable | El WAR se construye una vez dentro de la imagen y se despliega esa misma imagen |
-| Endurecimiento de la cadena de suministro y mínimo privilegio | Actions fijadas por SHA e imágenes base por digest; `contents: read` y `pages: write` sólo en el job de deploy; Tomcat sin root |
+| Endurecimiento de la cadena de suministro y mínimo privilegio | Actions fijadas por SHA, imágenes base por digest y paquetes de Debian por una instantánea de snapshot.debian.org; `contents: read` y `pages: write` sólo en el job de deploy; Tomcat sin root |
 
 No se usaron Scrum ni Kanban: fue un trabajo individual de curso, sin tablero ni sprints registrados en el repo.
 
@@ -171,8 +171,8 @@ No se usaron Scrum ni Kanban: fue un trabajo individual de curso, sin tablero ni
 
 - **Las pruebas Selenium nunca compilaban.** `WTSPage.java` tiene el GIF esperado como un literal de unos 97 KB y `javac` corta con «constant string too long» (el límite de una constante es 65.535 bytes). Cuando entregué el ejercicio no lo vi porque Maven no compila `src/main/webapp`. El CI compila una copia donde sólo se reemplaza ese literal; el código del repo queda igual.
 - **WebDriverManager 4.4.3 no conoce las versiones actuales de ChromeDriver** (Google cambió el sitio de descarga a partir de la versión 115). En el contenedor de pruebas copio el ChromeDriver instalado a la caché de WebDriverManager y fijo esa versión con `-Dwdm.chromeDriverVersion`.
-- **Tres pruebas fallan por bugs reales del código original:** el año fijo escrito en la prueba de la fecha, el GIF de `test03` (typo `conrgrats` más una aserción que no puede pasar) y la codificación de la JSP (ver la tabla de arriba). Las dejé como están y el CI las marca como fallas esperadas, con el motivo.
-- **`test03` tenía más de un bug.** Al principio lo atribuí sólo al typo del `id`. La espera corta en ese primer error y oculta los otros dos (`getCssValue("url")` y el literal reemplazado en el CI); agregué `GifProbe` para comprobarlo en el navegador.
+- **`javac` no encontraba la carpeta de salida.** Con JDK 8, `javac -d selenium-classes` no crea la carpeta; `ci/selenium.sh` la crea con `mkdir` antes de compilar.
+- **Tres pruebas fallan por bugs reales del código original:** el año fijo escrito en la prueba de la fecha, el GIF de `test03` y la codificación de la JSP (ver la tabla de arriba). Las dejé como están y el CI las marca como fallas esperadas, con el motivo. En `test03` al principio vi sólo el typo del `id` (`conrgrats`): la espera corta en ese primer error y oculta los otros dos (`getCssValue("url")` y el literal reemplazado en el CI); agregué `GifProbe` para comprobarlo en el navegador.
 - **La página podía quedar atrasada o mostrar otra corrida:** primero `pages.yml` sólo corría si cambiaba `site/**`; después volvía a correr el CI por su cuenta, así que el badge y la página podían mostrar corridas distintas. Ahora publica el `report.json` de la corrida del CI que acaba de terminar.
 - **Las pruebas viajaban dentro del WAR:** al estar en `src/main/webapp`, los `.java` se empaquetaban y Tomcat los servía como archivos estáticos. El `Dockerfile` los saca antes de `mvn package` y el CI comprueba que respondan 404.
 - **Maven Central respondió 429** (demasiadas peticiones) en una corrida; la relancé y pasó.
@@ -188,8 +188,9 @@ No se usaron Scrum ni Kanban: fue un trabajo individual de curso, sin tablero ni
      steps { timeout(time: 5, unit: 'MINUTES') { waitForQualityGate abortPipeline: true } }
    }
    ```
-2. **Mover las pruebas Selenium a `src/test/java`** (o a un módulo aparte), cargar la URL del entorno como parámetro y ejecutarlas en el stage «Code Continuous Test».
+2. **Mover las pruebas Selenium a `src/test/java`** (o a un módulo aparte), cargar la URL del entorno como parámetro y ejecutarlas en el stage «Code Continuous Test». Y que `test05` verifique algo: hoy sólo comprueba que el botón acepte el clic, porque el botón no hace nada.
 3. **Arreglar los bugs de las pruebas y de la JSP:** comparar la fecha con el año actual; para `test03`, corregir el `id`, leer `getCssValue("background-image")` en lugar de `"url"` y comparar sólo el prefijo `url("data:image/gif;base64,` o un hash del GIF en vez de un literal de 97 KB (que además permitiría compilar sin reemplazos); y declarar `<%@ page pageEncoding="UTF-8" %>`.
 4. **Agregar pruebas unitarias reales** en `src/test/java` para que el stage «Code Unit Test» pruebe algo, y borrar el `index.jsp` de la raíz.
-5. **Un solo build:** `mvn verify` una vez en lugar de `clean` en cada stage.
-6. **Versiones actuales:** Selenium 4 (que ya trae Selenium Manager) y JUnit 5.
+5. **Deploy por HTTPS y Manager restringido:** el plugin sube el WAR al Tomcat Manager con usuario y contraseña en autenticación Basic sobre HTTP plano (`http://tomcat.example.com:8081`), así que viajan sin cifrar. Pasaría a HTTPS y limitaría el Manager a la IP de Jenkins con una `RemoteAddrValve`.
+6. **Un solo build:** `mvn verify` una vez en lugar de `clean` en cada stage.
+7. **Versiones actuales:** Selenium 4 (que ya trae Selenium Manager) y JUnit 5.

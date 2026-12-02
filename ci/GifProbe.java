@@ -6,7 +6,7 @@ import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 
-// Evidence for test03 (added later, the 2022 code is not touched): fixes the id typo
+// Evidence for test03 (added later, the original code is not touched): fixes the id typo
 // in the browser only and prints what WTSPage.validarGif() would read.
 public class GifProbe {
     public static void main(String[] args) {

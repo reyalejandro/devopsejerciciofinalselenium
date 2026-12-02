@@ -6,7 +6,7 @@ fallas esperadas, también el motivo (excepción y método de WTSPage donde se c
 """
 import json, os, pathlib, re, subprocess, sys, time
 
-# Resultado esperado de cada prueba de 2022, patrón del motivo de la falla y por qué. El CI falla si algo cambia.
+# Resultado esperado de cada prueba original, patrón del motivo de la falla y por qué. El CI falla si algo cambia.
 EXPECTED = {
     "test01_ValidarTitulo": ("passed", "", ""),
     "test02_ValidarFecha": ("failed", r"^java\.lang\.AssertionError in WTSPage\.validarTextoFecha$",
@@ -17,7 +17,8 @@ EXPECTED = {
                           "background); and in CI the 97 KB expected literal is replaced so javac can compile it."),
     "test04_ValidarTextoDeploy": ("failed", r"^java\.lang\.AssertionError in WTSPage\.validarTextoDeploy$",
                                   "The JSP has no pageEncoding: Tomcat reads the UTF-8 'ó' as ISO-8859-1, so the browser gets 'Ã³'."),
-    "test05_ValidarClick": ("passed", "", ""),
+    "test05_ValidarClick": ("passed", "",
+                            "Only checks that the button exists and accepts a click: the button does nothing and the test checks no result."),
 }
 
 
@@ -29,6 +30,12 @@ def failure_message(out):
         return ""
     frame = re.search(r"at main\.selenium\.pages\.(WTSPage\.\w+)\(", failure)
     return lines[1][:300] + (" in " + frame.group(1) if frame else "")
+
+
+def run_url(env):
+    """Enlace a la corrida de Actions; vacío fuera de Actions (no '//actions/runs/')."""
+    keys = ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")
+    return "{}/{}/actions/runs/{}".format(*map(env.get, keys)) if all(map(env.get, keys)) else ""
 
 
 def as_expected(r):
@@ -44,6 +51,9 @@ assert as_expected({"test": "test02_ValidarFecha", "status": "failed", "message"
 assert not as_expected({"test": "test04_ValidarTextoDeploy", "status": "failed", "message": failure_message(_out)})
 assert not as_expected({"test": "test02_ValidarFecha", "status": "failed",
                         "message": "org.openqa.selenium.WebDriverException: chrome not reachable"})
+assert run_url({}) == "" and run_url({"GITHUB_SERVER_URL": "", "GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "1"}) == ""
+assert run_url({"GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "1"}) == \
+    "https://github.com/o/r/actions/runs/1"
 
 cp = sys.argv[1]
 tests = sorted(p.stem for p in pathlib.Path("src/main/webapp/selenium/test").glob("*.java"))
@@ -62,7 +72,7 @@ for t in tests:
 
 report = {
     "commit": os.environ.get("GITHUB_SHA", "")[:7],
-    "run_url": f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
+    "run_url": run_url(os.environ),
     "smoke": os.environ.get("SMOKE", ""),
     "gif_probe": os.environ.get("GIF_PROBE", ""),
     "tests": results,

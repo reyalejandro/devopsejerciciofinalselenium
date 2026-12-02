@@ -95,7 +95,7 @@ El objetivo es correr el mismo flujo (empaquetar, desplegar en Tomcat y probar c
 [`Dockerfile`](../Dockerfile) multi-stage:
 
 1. **`build`** (`maven:3-amazoncorretto-8-debian`): copia `pom.xml` y `src`, borra `src/main/webapp/selenium` y corre `mvn -B -q package`. Se borran las pruebas porque, al estar en `src/main/webapp`, terminarían dentro del WAR y Tomcat serviría los `.java` como archivos.
-2. **`selenium`** (la misma base): instala `chromium`, `chromium-driver`, `python3` y `curl` desde los repositorios de Debian y le pasa a Chromium `--no-sandbox --disable-dev-shm-usage`, que hacen falta dentro de un contenedor. Su comando es `bash ci/selenium.sh`.
+2. **`selenium`** (la misma base): instala `chromium`, `chromium-driver`, `python3` y `curl` desde una instantánea fija de los repositorios de Debian (snapshot.debian.org), así una actualización de Debian no cambia el Chromium de una corrida a otra, y le pasa a Chromium `--no-sandbox --disable-dev-shm-usage`, que hacen falta dentro de un contenedor. Su comando es `bash ci/selenium.sh`.
 3. **Tomcat** (`tomcat:9.0-jdk8-temurin`, la última etapa y por eso la imagen por defecto): cambia el puerto a 8081 (el de la URL de las pruebas), crea el usuario `tomcat`, copia el WAR como `rps.war` (contexto `/rps`, como el deploy original) y corre con ese usuario, no como root.
 
 Las imágenes base están fijadas por digest. Se usa Tomcat 9.0 porque Tomcat 8.5 ya no tiene soporte; 9.0 sigue siendo Java 8 y `javax.servlet`.
@@ -124,9 +124,9 @@ Los dos `mvn` (este y el del `Dockerfile`) reintentan las descargas: Maven Centr
 
 ### Paso 9. `ci/run_selenium.py`: resultado esperado y `report.json`
 
-[`ci/run_selenium.py`](../ci/run_selenium.py) corre cada clase con `org.junit.runner.JUnitCore`, guarda estado, tiempo y motivo de la falla en `report.json` y **termina con error si algo difiere del esperado**. El diccionario `EXPECTED` fija que `test01` y `test05` pasan y que `test02`, `test03` y `test04` fallan, cada una con un patrón del motivo: la excepción y el método de `WTSPage` donde corta. Así una prueba que falle por otra causa (por ejemplo, Chrome que no arranca) no cuenta como esperada.
+[`ci/run_selenium.py`](../ci/run_selenium.py) corre cada clase con `org.junit.runner.JUnitCore`, guarda estado, tiempo y motivo de la falla en `report.json` y **termina con error si algo difiere del esperado**. El diccionario `EXPECTED` fija que `test01` y `test05` pasan (`test05` sólo comprueba que el botón acepte el clic: el botón no hace nada) y que `test02`, `test03` y `test04` fallan, cada una con un patrón del motivo: la excepción y el método de `WTSPage` donde corta. Así una prueba que falle por otra causa (por ejemplo, Chrome que no arranca) no cuenta como esperada.
 
-Antes de correr nada, el script se prueba a sí mismo con `assert`: un mensaje de falla de ejemplo tiene que contar como esperado para `test02` y no para `test04`. Antes de escribir `report.json` comprueba que no lleve fechas: el archivo se publica en la página.
+Antes de correr nada, el script se prueba a sí mismo con `assert`: un mensaje de falla de ejemplo tiene que contar como esperado para `test02` y no para `test04`, y el enlace a la corrida (`run_url`) queda vacío fuera de GitHub Actions. Antes de escribir `report.json` comprueba que no lleve fechas: el archivo se publica en la página.
 
 ### Paso 10. `ci/GifProbe.java`: la evidencia de `test03`
 

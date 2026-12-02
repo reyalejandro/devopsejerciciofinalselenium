@@ -80,7 +80,7 @@ svg{width:100%;height:auto;display:block}
 <section id="about">
   <h2>About</h2>
   <h3>What it is</h3>
-  <p>A course project that shows a full CI/CD flow for a Java web app: pipeline as code in Jenkins, a quality stage with SonarQube, a Maven build, deployment of a WAR to Apache Tomcat and browser tests with Selenium written with the Page Object pattern. The original code is kept as it was delivered; the later additions are a Dockerfile, a Compose file, two GitHub Actions workflows, a test script, a small Python runner, a diagnostic probe and this page.</p>
+  <p>A course project that shows a full CI/CD flow for a Java web app: pipeline as code in Jenkins, a quality stage with SonarQube, a Maven build, deployment of a WAR to Apache Tomcat and browser tests with Selenium written with the Page Object pattern. The original code is kept as it was delivered, except the Tomcat host, replaced by <code>tomcat.example.com</code>; the later additions are a Dockerfile, a Compose file, two GitHub Actions workflows, a test script, a small Python runner, a diagnostic probe and this page.</p>
 
   <h3>Architecture</h3>
   <ol>
@@ -138,7 +138,7 @@ svg{width:100%;height:auto;display:block}
       <tr><td>Secrets management</td><td>Jenkins credentials by ID; the CI uses no secrets at all</td></tr>
       <tr><td>Characterization tests</td><td>The CI pins the current result of each original test, so any change in behavior breaks the build</td></tr>
       <tr><td>Containerization and immutable artifacts</td><td>The WAR is built once inside the image and the same image is deployed</td></tr>
-      <tr><td>Supply-chain hardening and least privilege</td><td>Actions pinned by commit SHA and base images by digest; <code>contents: read</code>, and <code>pages: write</code> only in the deploy job; Tomcat runs as a non-root user</td></tr>
+      <tr><td>Supply-chain hardening and least privilege</td><td>Actions pinned by commit SHA, base images by digest and Debian packages by a snapshot.debian.org snapshot; <code>contents: read</code>, and <code>pages: write</code> only in the deploy job; Tomcat runs as a non-root user</td></tr>
     </tbody>
   </table></div>
 
@@ -170,7 +170,7 @@ fetch('report.json').then(function (r) { if (!r.ok) throw new Error(r.status); r
   var asExpected = rep.tests.every(function (t) { return t.as_expected !== false && t.status === t.expected; });
   meta.textContent = '';
   meta.append('From commit ' + rep.commit + '. Smoke test: ' + rep.smoke + '. Selenium: ' + passed + ' of ' + rep.tests.length + ' passed, ' + (asExpected ? 'all as expected' : 'some results changed') + '. ');
-  var a = document.createElement('a'); a.href = rep.run_url; a.textContent = 'Open the CI run'; meta.append(a);
+  if (/^https:\/\/github\.com\//.test(rep.run_url)) { var a = document.createElement('a'); a.href = rep.run_url; a.textContent = 'Open the CI run'; meta.append(a); }
   var tbody = document.querySelector('#report-table tbody');
   rep.tests.forEach(function (t) {
     var tr = document.createElement('tr');

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles and runs the 2022 Selenium tests against http://tomcat.example.com:8081/rps/
+# Compiles and runs the original Selenium tests against http://tomcat.example.com:8081/rps/
 # and writes report.json. It runs inside the `selenium` image of compose.yaml
 # (JDK 8, Maven, Python 3, Chromium and its ChromeDriver): docker compose run --build --rm selenium
 set -euo pipefail
@@ -15,7 +15,7 @@ curl -fsS -o /dev/null "$URL"
 mvn -B -q -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000 dependency:build-classpath -Dmdep.outputFile=cp.txt
 # WTSPage.java has a ~97 KB string literal (the GIF in base64) and javac rejects it
 # ("constant string too long", limit 65535 bytes). Compile a copy where only that
-# literal is replaced; the repository code stays as in 2022.
+# literal is replaced; the repository code stays as it was.
 rm -rf selenium-src selenium-classes
 cp -r src/main/webapp/selenium selenium-src && mkdir selenium-classes
 sed -i -E 's#"url\(.data:image/gif;base64,[^"]*"#"GIF literal removed in CI (over 65535 bytes)"#' selenium-src/pages/WTSPage.java
