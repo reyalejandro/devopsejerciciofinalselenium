@@ -15,7 +15,7 @@ mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
 # ("constant string too long", limit 65535 bytes). Compile a copy where only that
 # literal is replaced; the repository code stays as in 2022.
 rm -rf selenium-src selenium-classes
-cp -r src/main/webapp/selenium selenium-src
+cp -r src/main/webapp/selenium selenium-src && mkdir selenium-classes
 sed -i -E 's#"url\(.data:image/gif;base64,[^"]*"#"GIF literal removed in CI (over 65535 bytes)"#' selenium-src/pages/WTSPage.java
 javac -encoding UTF-8 -nowarn -cp "$(cat cp.txt)" -d selenium-classes $(find selenium-src -name '*.java') ci/GifProbe.java
 CP="selenium-classes:$(cat cp.txt)"
