@@ -1,0 +1,16 @@
+# docker compose run --build --rm selenium
+#   levanta Tomcat con el WAR (http://localhost:8081/rps/), corre las pruebas Selenium
+#   de 2022 contra él y escribe report.json. `docker compose down` lo apaga.
+services:
+  tomcat:
+    build: .
+    ports: ["8081:8081"]
+    networks:
+      default:
+        aliases: [tomcat.example.com] # el host que usan las pruebas de 2022
+  selenium:
+    build: {context: ., target: selenium}
+    depends_on: [tomcat]
+    volumes: [".:/work"]
+    # Sólo en GitHub Actions tienen valor: van al encabezado de report.json.
+    environment: [GITHUB_SHA, GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, SMOKE]

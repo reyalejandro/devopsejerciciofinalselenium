@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Compiles and runs the 2022 Selenium tests against http://tomcat.example.com:8081/rps/
-# and writes report.json. Used by ci.yml; also runs on Linux with JDK 8+, Maven, Python 3,
-# Chrome and a ChromeDriver of the same version (on GitHub runners $CHROMEWEBDRIVER points
-# to it; elsewhere put chromedriver on PATH or set CHROMEWEBDRIVER to its folder).
+# and writes report.json. It runs inside the `selenium` image of compose.yaml
+# (JDK 8, Maven, Python 3, Chromium and its ChromeDriver): docker compose run --build --rm selenium
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+URL=http://tomcat.example.com:8081/rps/
+for i in $(seq 1 60); do curl -fs -o /dev/null "$URL" && break; sleep 2; done
+curl -fsS -o /dev/null "$URL"
 
 # Maven does not compile src/main/webapp/selenium: build the classpath and use javac.
 mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
@@ -19,10 +22,9 @@ CP="selenium-classes:$(cat cp.txt)"
 
 # WebDriverManager 4.4.3 cannot resolve current ChromeDriver versions:
 # seed its cache with the local ChromeDriver and pin that version.
-DRIVER_DIR="${CHROMEWEBDRIVER:-$(dirname "$(command -v chromedriver)")}"
-VER=$("$DRIVER_DIR/chromedriver" --version | awk '{print $2}')
+VER=$(chromedriver --version | awk '{print $2}')
 mkdir -p ~/.cache/selenium/chromedriver/linux64/"$VER"
-cp "$DRIVER_DIR/chromedriver" ~/.cache/selenium/chromedriver/linux64/"$VER"/
+cp "$(command -v chromedriver)" ~/.cache/selenium/chromedriver/linux64/"$VER"/
 export JAVA_TOOL_OPTIONS="-Dwdm.chromeDriverVersion=$VER"
 
 GIF_PROBE=$(java -cp "$CP" GifProbe | sed -n 's/^GIF_PROBE=//p')
